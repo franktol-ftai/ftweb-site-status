@@ -29,7 +29,7 @@ class FTWS_Hub {
 	const CRON_LATE_MIN         = 360;
 	const NEW_ADMIN_DAYS        = 7;
 
-	const HOSTING_OPTIONS = array( 'SG Cloud', 'SG GoGeek', 'WNed', 'Kinsta' );
+	const HOSTING_OPTIONS = array( 'SG Cloud', 'SG GoGeek', 'WNed', 'Kinsta', 'Extern' );
 
 	public static function init() {
 		add_action( self::CRON, array( __CLASS__, 'refresh' ) );
@@ -381,7 +381,7 @@ class FTWS_Hub {
 			}
 
 			// Zichtbaarheid en debug.
-			if ( 0 === (int) $rep['blog_public'] ) {
+			if ( 0 === (int) $rep['blog_public'] && empty( $r['self'] ) ) { // de hub zelf hoort verborgen te zijn
 				$add( 'production' === $rep['environment'] ? 'orange' : 'info', 'Zoekmachines worden geblokkeerd (Instellingen > Lezen)', 'seo' );
 			}
 			if ( ! empty( $rep['debug_display'] ) ) {

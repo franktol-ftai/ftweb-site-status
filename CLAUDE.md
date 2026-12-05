@@ -30,4 +30,4 @@ Cookies: ja/nee/cookiewall. Agent herkent cookiebanner-, trackingplugins en priv
 - PHP 7.4-compatibel houden. WordPress-coding standards, alles escapen.
 - Teksten in het Nederlands. Geen em-dashes in teksten.
 - Versie ophogen op twee plekken (header + `FTWS_VERSION`). Frank maakt de release (tag `vX.Y.Z`, kleine v) en markeert hem als **Latest** (niet Release label "None"): de updater gebruikt /releases/latest. Releases aanmaken mag niet vanuit Claude-sessies. De Action bouwt de zip.
-- Hosting-opties: SG Cloud, SG GoGeek, WNed, Kinsta (alleen lordsahara.com).
+- Hosting-opties: SG Cloud, SG GoGeek, WNed, Kinsta (alleen lordsahara.com) = betaald hostingcontract bij Frank; Extern = andere partij. Onderhoudscontract is apart (ja/nee).
