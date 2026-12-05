@@ -267,8 +267,8 @@
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
 				{ label: 'Builder', render: function (r) { return r.builder; }, sort: function (r) { return r.builder; } },
-				{ label: 'Cookies', render: cookiesCell, sort: function (r) { return r.cookies; } },
-				{ label: 'Privacy', render: privacyCell, sort: function (r) { return r.privacy; } },
+				{ label: 'Cookies', render: cookiesCell, sort: cookiesText },
+				{ label: 'Privacy', render: privacyCell, sort: privacyText },
 				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
 				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
 				{ label: 'Signalen', render: flagSummary }
@@ -309,22 +309,27 @@
 		return span;
 	}
 
-	function cookiesCell(r) {
+	/** Cookies: naam van de cookiebanner als die gevonden is, anders jouw invoer, anders leeg. */
+	function cookiesText(r) {
 		var d = r.privacy_detect;
-		var found = d && d.cookie && d.cookie.length ? d.cookie.join(', ') : '';
-		if (r.cookies) {
-			var lvl = r.cookies === 'nee' || r.cookies === 'cookiewall' || found ? 'green' : 'orange';
-			return el('span', { title: found ? 'Cookiebanner: ' + found : 'Geen cookiebanner-plugin gevonden' }, [dot(lvl), ' ' + r.cookies]);
-		}
-		return el('span', { class: 'ftws-muted', title: 'Nog niet ingevuld (Bewerken)' }, [dot('info'), found ? ' ? (' + found + ')' : ' ?']);
+		if (d && d.cookie && d.cookie.length) { return d.cookie.join(', '); }
+		return r.cookies || '';
+	}
+
+	/** Privacy: jouw invoer, anders "ja" als WordPress een privacypagina heeft, anders leeg. */
+	function privacyText(r) {
+		if (r.privacy) { return r.privacy; }
+		return r.privacy_detect && r.privacy_detect.page ? 'ja' : '';
+	}
+
+	function cookiesCell(r) {
+		var t = cookiesText(r);
+		return el('span', { title: r.cookies ? 'Ingevuld: ' + r.cookies : '' , text: t });
 	}
 
 	function privacyCell(r) {
 		var page = r.privacy_detect && r.privacy_detect.page;
-		if (r.privacy) {
-			return el('span', { title: page ? 'Privacypagina: ' + page : '' }, [dot(r.privacy === 'ja' ? 'green' : 'orange'), ' ' + r.privacy]);
-		}
-		return el('span', { class: 'ftws-muted', title: 'Nog niet ingevuld (Bewerken)' }, [dot('info'), page ? ' ? (pagina gevonden)' : ' ?']);
+		return el('span', { title: page || '', text: privacyText(r) });
 	}
 
 	function mailLinks(emails) {
