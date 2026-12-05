@@ -174,6 +174,12 @@ class FTWS_Admin {
 			'incidents'    => array_slice( FTWS_Uptime::state()['incidents'], 0, 30 ),
 			'ajax'         => admin_url( 'admin-ajax.php' ),
 			'nonce'        => wp_create_nonce( FTWS_CRM::NONCE ),
+			'editorNonce'  => wp_create_nonce( FTWS_Editor::NONCE ),
+			'hubId'        => FTWS_Util::site_id( home_url() ),
+			'siteConfig'   => FTWS_Hub::sites_config(),
+			'domainConfig' => FTWS_Domains::config(),
+			'hostingOptions' => FTWS_Hub::HOSTING_OPTIONS,
+			'clientCounts' => self::client_counts(),
 			'today'        => wp_date( 'Y-m-d' ),
 		);
 		wp_add_inline_script( 'ftws-hub', 'window.FTWS_DATA = ' . wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
@@ -293,6 +299,24 @@ class FTWS_Admin {
 				$msg  = $via ? 'test_ok' : 'test_fail';
 				break;
 
+			case 'add_domains':
+				$add  = self::parse_domains( isset( $_POST['domains'] ) ? sanitize_textarea_field( wp_unslash( $_POST['domains'] ) ) : '' );
+				$list = array();
+				foreach ( FTWS_Domains::config() as $d ) {
+					$list[ $d['domain'] ] = $d;
+				}
+				foreach ( $add as $d ) {
+					if ( ! isset( $list[ $d['domain'] ] ) ) {
+						$list[ $d['domain'] ] = $d;
+					}
+				}
+				ksort( $list );
+				update_option( FTWS_Domains::OPT_LIST, array_values( $list ), false );
+				$page = self::HUB_SLUG;
+				$tab  = 'domeinen';
+				$msg  = 'saved';
+				break;
+
 			case 'save_clients':
 				update_option( FTWS_CRM::OPT_CLIENTS, FTWS_CRM::parse_clients( isset( $_POST['clients'] ) ? sanitize_textarea_field( wp_unslash( $_POST['clients'] ) ) : '' ), false );
 				$page = self::HUB_SLUG;
@@ -342,7 +366,7 @@ class FTWS_Admin {
 	}
 
 	/**
-	 * Regel: https://site.nl | sleutel | hosting | klant | klantnummer | contract
+	 * Regel: https://site.nl | sleutel | hosting | klant | klantnummer | contract | cookies | privacypagina
 	 * Het oude formaat zonder klantnummer (contract op plek 5) wordt herkend.
 	 */
 	private static function parse_sites( $raw ) {
@@ -370,6 +394,8 @@ class FTWS_Admin {
 				'klant'       => isset( $p[3] ) ? sanitize_text_field( $p[3] ) : '',
 				'klantnummer' => $klantnr,
 				'contract'    => in_array( $contract, array( 'ja', 'nee' ), true ) ? $contract : '',
+				'cookies'     => isset( $p[6] ) && in_array( strtolower( $p[6] ), array( 'ja', 'nee', 'cookiewall' ), true ) ? strtolower( $p[6] ) : '',
+				'privacy'     => isset( $p[7] ) && in_array( strtolower( $p[7] ), array( 'ja', 'nee' ), true ) ? strtolower( $p[7] ) : '',
 			);
 		}
 		return $out;
@@ -500,6 +526,7 @@ class FTWS_Admin {
 					<span id="ftws-sites-time" class="ftws-muted"></span>
 					<?php self::button( 'refresh_sites', 'Websites nu controleren', 'button button-primary' ); ?>
 					<?php self::button( 'check_uptime', 'Bereikbaarheid nu checken' ); ?>
+					<button type="button" class="button button-primary" id="ftws-add-site">+ Site toevoegen</button>
 				</div>
 				<div id="ftws-incidents"></div>
 				<div id="ftws-sites" data-view="sites"></div>
@@ -507,8 +534,19 @@ class FTWS_Admin {
 				<div class="ftws-bar">
 					<span id="ftws-domains-time" class="ftws-muted"></span>
 					<?php self::button( 'refresh_domains', 'Domeinen nu controleren', 'button button-primary' ); ?>
+					<button type="button" class="button button-primary" id="ftws-add-domain">+ Domein toevoegen</button>
 				</div>
 				<div id="ftws-domains" data-view="domains"></div>
+				<details class="ftws-bulk">
+					<summary>Meerdere domeinen tegelijk toevoegen</summary>
+					<form method="post">
+						<?php wp_nonce_field( 'ftws' ); ?>
+						<input type="hidden" name="ftws_action" value="add_domains">
+						<p>Eén domein per regel. Bestaande domeinen blijven ongewijzigd. Klant koppelen doe je daarna per domein met Bewerken.</p>
+						<textarea name="domains" rows="8" class="large-text code" placeholder="voorbeeld.nl&#10;anderdomein.com"></textarea>
+						<p><button class="button button-primary">Domeinen toevoegen</button></p>
+					</form>
+				</details>
 			<?php elseif ( 'klanten' === $tab ) : ?>
 				<?php self::render_clients(); ?>
 			<?php else : ?>
@@ -518,9 +556,8 @@ class FTWS_Admin {
 		<?php
 	}
 
-	private static function render_clients() {
-		$clients = FTWS_CRM::clients();
-		$count   = array();
+	private static function client_counts() {
+		$count = array();
 		foreach ( FTWS_Hub::sites_config() as $s ) {
 			if ( ! empty( $s['klantnummer'] ) ) {
 				$count[ $s['klantnummer'] ]['sites'] = ( isset( $count[ $s['klantnummer'] ]['sites'] ) ? $count[ $s['klantnummer'] ]['sites'] : 0 ) + 1;
@@ -531,38 +568,15 @@ class FTWS_Admin {
 				$count[ $d['klantnummer'] ]['domains'] = ( isset( $count[ $d['klantnummer'] ]['domains'] ) ? $count[ $d['klantnummer'] ]['domains'] : 0 ) + 1;
 			}
 		}
-		?>
-		<h2>Klanten</h2>
-		<?php if ( $clients ) : ?>
-			<table class="widefat striped ftws-clients">
-				<thead><tr><th>Nr.</th><th>Klant</th><th>Contactpersoon</th><th>E-mail</th><th>Telefoon</th><th>Sites</th><th>Domeinen</th><th>Notitie</th></tr></thead>
-				<tbody>
-				<?php foreach ( $clients as $c ) : ?>
-					<tr>
-						<td><?php echo esc_html( $c['nr'] ); ?></td>
-						<td><strong><?php echo esc_html( $c['naam'] ); ?></strong></td>
-						<td><?php echo esc_html( $c['contact'] ); ?></td>
-						<td><?php if ( $c['email'] ) : ?><a href="mailto:<?php echo esc_attr( $c['email'] ); ?>"><?php echo esc_html( $c['email'] ); ?></a><?php endif; ?></td>
-						<td><?php if ( $c['tel'] ) : ?><a href="tel:<?php echo esc_attr( preg_replace( '/[^0-9+]/', '', $c['tel'] ) ); ?>"><?php echo esc_html( $c['tel'] ); ?></a><?php endif; ?></td>
-						<td><?php echo isset( $count[ $c['nr'] ]['sites'] ) ? (int) $count[ $c['nr'] ]['sites'] : 0; ?></td>
-						<td><?php echo isset( $count[ $c['nr'] ]['domains'] ) ? (int) $count[ $c['nr'] ]['domains'] : 0; ?></td>
-						<td><?php echo esc_html( $c['notitie'] ); ?></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody>
-			</table>
-		<?php else : ?>
-			<p>Nog geen klanten ingevuld.</p>
-		<?php endif; ?>
+		return $count;
+	}
 
-		<h3>Klanten bewerken</h3>
-		<p>Eén klant per regel: <code>klantnummer | naam | contactpersoon | e-mail | telefoon | notitie</code>. Het klantnummer koppelt de klant aan sites en domeinen.</p>
-		<form method="post">
-			<?php wp_nonce_field( 'ftws' ); ?>
-			<input type="hidden" name="ftws_action" value="save_clients">
-			<textarea name="clients" rows="14" class="large-text code" placeholder="1012 | Garage Roest | Jan Roest | jan@garageroest.nl | 0612345678 | belt liever dan mailt"><?php echo esc_textarea( FTWS_CRM::clients_text() ); ?></textarea>
-			<p><button class="button button-primary">Klanten opslaan</button> <span class="ftws-muted"><?php echo count( $clients ); ?> klanten</span></p>
-		</form>
+	private static function render_clients() {
+		?>
+		<div class="ftws-bar">
+			<button type="button" class="button button-primary" id="ftws-add-client">+ Klant toevoegen</button>
+		</div>
+		<div id="ftws-clients"></div>
 		<?php
 	}
 
@@ -579,35 +593,6 @@ class FTWS_Admin {
 		$next_s  = wp_next_scheduled( FTWS_Hub::CRON );
 		$next_d  = wp_next_scheduled( FTWS_Domains::CRON );
 		?>
-		<h2>Websites</h2>
-		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | klantnummer | contract</code><br>
-		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.<br>
-		Statische site: gebruik als adres de URL van het statusbestand, bijv. <code>https://mkb-online.nu/ftweb-status.php</code> (zie hieronder).</p>
-		<form method="post">
-			<?php wp_nonce_field( 'ftws' ); ?>
-			<input type="hidden" name="ftws_action" value="save_sites">
-			<textarea name="sites" rows="14" class="large-text code" placeholder="https://garageroest.nl | abc123... | WNed | Garage Roest | ja"><?php
-			foreach ( $sites as $s ) {
-				echo esc_textarea( $s['url'] . ' | ' . $s['key'] . ' | ' . $s['hosting'] . ' | ' . $s['klant'] . ' | ' . ( isset( $s['klantnummer'] ) ? $s['klantnummer'] : '' ) . ' | ' . $s['contract'] ) . "\n";
-			}
-			?></textarea>
-			<p><button class="button button-primary">Websites opslaan</button> <span class="ftws-muted"><?php echo count( $sites ); ?> sites</span></p>
-		</form>
-
-		<h2>Domeinen</h2>
-		<p>Eén domein per regel, eventueel met klant en klantnummer: <code>domein.nl | klant | klantnummer</code>. De domeinen van je websites worden automatisch meegenomen.</p>
-		<form method="post">
-			<?php wp_nonce_field( 'ftws' ); ?>
-			<input type="hidden" name="ftws_action" value="save_domains">
-			<textarea name="domains" rows="14" class="large-text code" placeholder="voorbeeld.nl | Klantnaam"><?php
-			foreach ( $domains as $d ) {
-				$nr = isset( $d['klantnummer'] ) ? $d['klantnummer'] : '';
-				echo esc_textarea( $d['domain'] . ( $d['klant'] || $nr ? ' | ' . $d['klant'] : '' ) . ( $nr ? ' | ' . $nr : '' ) ) . "\n";
-			}
-			?></textarea>
-			<p><button class="button button-primary">Domeinen opslaan</button> <span class="ftws-muted"><?php echo count( $domains ); ?> domeinen</span></p>
-		</form>
-
 		<h2>Statische site toevoegen</h2>
 		<p>Voor sites zonder WordPress. Vul het domein in, download het statusbestand en zet het via Bestandsbeheer of FTP in de hoofdmap van die site (naast index.html of index.php). Plak daarna de regel bij Websites hierboven. Elke download heeft een eigen sleutel.</p>
 		<?php
@@ -644,6 +629,48 @@ class FTWS_Admin {
 				<?php endforeach; ?>
 			</ul>
 		<?php endif; ?>
+
+		<h2>Geavanceerd</h2>
+		<details class="ftws-bulk">
+			<summary>Alles als tekst bewerken (voor veel wijzigingen tegelijk of als back-up)</summary>
+		<h3>Websites</h3>
+		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | klantnummer | contract | cookies | privacypagina</code><br>
+		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.<br>
+		Statische site: gebruik als adres de URL van het statusbestand, bijv. <code>https://mkb-online.nu/ftweb-status.php</code> (zie hieronder).</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_sites">
+			<textarea name="sites" rows="14" class="large-text code" placeholder="https://garageroest.nl | abc123... | WNed | Garage Roest | ja"><?php
+			foreach ( $sites as $s ) {
+				echo esc_textarea( $s['url'] . ' | ' . $s['key'] . ' | ' . $s['hosting'] . ' | ' . $s['klant'] . ' | ' . ( isset( $s['klantnummer'] ) ? $s['klantnummer'] : '' ) . ' | ' . $s['contract'] . ' | ' . ( isset( $s['cookies'] ) ? $s['cookies'] : '' ) . ' | ' . ( isset( $s['privacy'] ) ? $s['privacy'] : '' ) ) . "\n";
+			}
+			?></textarea>
+			<p><button class="button button-primary">Websites opslaan</button> <span class="ftws-muted"><?php echo count( $sites ); ?> sites</span></p>
+		</form>
+
+		<h3>Domeinen</h3>
+		<p>Eén domein per regel, eventueel met klant en klantnummer: <code>domein.nl | klant | klantnummer</code>. De domeinen van je websites worden automatisch meegenomen.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_domains">
+			<textarea name="domains" rows="14" class="large-text code" placeholder="voorbeeld.nl | Klantnaam"><?php
+			foreach ( $domains as $d ) {
+				$nr = isset( $d['klantnummer'] ) ? $d['klantnummer'] : '';
+				echo esc_textarea( $d['domain'] . ( $d['klant'] || $nr ? ' | ' . $d['klant'] : '' ) . ( $nr ? ' | ' . $nr : '' ) ) . "\n";
+			}
+			?></textarea>
+			<p><button class="button button-primary">Domeinen opslaan</button> <span class="ftws-muted"><?php echo count( $domains ); ?> domeinen</span></p>
+		</form>
+
+			<h3>Klanten</h3>
+			<p><code>klantnummer | naam | contactpersoon | e-mail | telefoon | notitie | verwerkersovereenkomst</code></p>
+			<form method="post">
+				<?php wp_nonce_field( 'ftws' ); ?>
+				<input type="hidden" name="ftws_action" value="save_clients">
+				<textarea name="clients" rows="10" class="large-text code"><?php echo esc_textarea( FTWS_CRM::clients_text() ); ?></textarea>
+				<p><button class="button">Klanten opslaan</button></p>
+			</form>
+		</details>
 
 		<h2>Link voor Claude</h2>
 		<p>Alleen-lezen overzicht in platte tekst. Houd deze link geheim; maak een nieuwe sleutel als hij ooit uitlekt.</p>

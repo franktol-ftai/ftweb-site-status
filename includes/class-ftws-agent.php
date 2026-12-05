@@ -60,6 +60,38 @@ class FTWS_Agent {
 		'everest-forms'    => 'Everest Forms',
 	);
 
+	const COOKIE_PLUGINS = array(
+		'complianz-gdpr'                 => 'Complianz',
+		'complianz-gdpr-premium'         => 'Complianz',
+		'cookie-law-info'                => 'CookieYes',
+		'cookiebot'                      => 'Cookiebot',
+		'real-cookie-banner'             => 'Real Cookie Banner',
+		'real-cookie-banner-pro'         => 'Real Cookie Banner',
+		'cookie-notice'                  => 'Cookie Notice',
+		'gdpr-cookie-compliance'         => 'GDPR Cookie Compliance',
+		'borlabs-cookie'                 => 'Borlabs Cookie',
+		'iubenda-cookie-law-solution'    => 'iubenda',
+		'wpconsent-cookies-banner-privacy-suite' => 'WPConsent',
+		'cookie-script-com'              => 'Cookie-Script',
+		'uk-cookie-consent'              => 'Termly',
+		'beautiful-and-responsive-cookie-consent' => 'Cookie Consent',
+	);
+
+	const TRACKING_PLUGINS = array(
+		'google-site-kit'                       => 'Site Kit (Google)',
+		'google-analytics-for-wordpress'        => 'MonsterInsights',
+		'google-analytics-dashboard-for-wp'     => 'ExactMetrics',
+		'ga-google-analytics'                   => 'GA Google Analytics',
+		'duracelltomi-google-tag-manager'       => 'GTM4WP',
+		'pixelyoursite'                         => 'PixelYourSite',
+		'facebook-for-woocommerce'              => 'Meta voor WooCommerce',
+		'official-facebook-pixel'               => 'Meta Pixel',
+		'insert-headers-and-footers'            => 'WPCode (mogelijk tracking)',
+		'header-footer-code-manager'            => 'HFCM (mogelijk tracking)',
+		'matomo'                                => 'Matomo',
+		'hotjar'                                => 'Hotjar',
+	);
+
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'wp_login', array( __CLASS__, 'track_login' ), 10, 0 );
@@ -146,6 +178,11 @@ class FTWS_Agent {
 				'forms' => self::match_list( $plugins, self::FORM_PLUGINS ),
 			),
 			'security'       => self::security(),
+			'privacy'        => array(
+				'page'     => self::privacy_page(),
+				'cookie'   => self::match_list( $plugins, self::COOKIE_PLUGINS ),
+				'tracking' => self::match_list( $plugins, self::TRACKING_PLUGINS ),
+			),
 			'activity'       => self::activity(),
 			'tech'           => self::tech(),
 			'blog_public'    => (int) get_option( 'blog_public' ),
@@ -341,6 +378,15 @@ class FTWS_Agent {
 		}
 		if ( false !== strpos( $host, 'wned' ) || false !== strpos( $host, 'witxl' ) ) {
 			return 'WNed';
+		}
+		return '';
+	}
+
+	/** URL van de gepubliceerde privacypagina (Instellingen > Privacy), of leeg. */
+	private static function privacy_page() {
+		$id = (int) get_option( 'wp_page_for_privacy_policy' );
+		if ( $id && 'publish' === get_post_status( $id ) ) {
+			return get_permalink( $id );
 		}
 		return '';
 	}

@@ -44,3 +44,22 @@
 .ftws-incidents.ftws-down { border-left-color: #d63638; }
 .ftws-log { margin: 0; }
 @media (max-width: 900px) { .ftws-top { grid-template-columns: 1fr; } }
+.ftws-edit { font-size: 12px; }
+.ftws-privacy { margin: 10px 0 4px; }
+.ftws-bulk { margin: 16px 0; }
+.ftws-bulk summary { cursor: pointer; font-weight: 600; }
+.ftws-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100000; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 40px 16px; }
+.ftws-modal { background: #fff; border-radius: 6px; width: 100%; max-width: 760px; padding: 20px 24px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.ftws-modal h2 { margin-top: 0; }
+.ftws-fs { border: 1px solid #dcdcde; border-radius: 4px; padding: 8px 14px 12px; margin: 0 0 14px; }
+.ftws-fs legend { font-weight: 600; padding: 0 6px; }
+.ftws-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.ftws-field { display: flex; flex-direction: column; gap: 3px; }
+.ftws-field span { font-weight: 500; }
+.ftws-field input, .ftws-field select, .ftws-field textarea { width: 100%; max-width: none; }
+.ftws-wide { grid-column: 1 / -1; }
+.ftws-modal-msg { color: #b32d2e; min-height: 1.4em; margin: 4px 0; }
+.ftws-modal-actions { display: flex; gap: 8px; align-items: center; }
+.ftws-modal-actions .ftws-del { margin-left: auto; }
+@media (max-width: 700px) { .ftws-form-grid { grid-template-columns: 1fr; } }
+.ftws-fs > input.code { margin: 4px 0 12px; }

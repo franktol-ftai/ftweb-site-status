@@ -94,7 +94,7 @@ class FTWS_CRM {
 		return is_array( $c ) ? $c : array();
 	}
 
-	/** Regel: klantnummer | naam | contactpersoon | e-mail | telefoon | notitie */
+	/** Regel: klantnummer | naam | contactpersoon | e-mail | telefoon | notitie | verwerkersovereenkomst */
 	public static function parse_clients( $raw ) {
 		$out = array();
 		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
@@ -115,6 +115,7 @@ class FTWS_CRM {
 				'email'   => is_email( $email ) ? $email : '',
 				'tel'     => isset( $p[4] ) ? preg_replace( '/[^0-9+ ()-]/', '', $p[4] ) : '',
 				'notitie' => isset( $p[5] ) ? sanitize_text_field( $p[5] ) : '',
+				'avg'     => isset( $p[6] ) && in_array( strtolower( $p[6] ), array( 'ja', 'nee' ), true ) ? strtolower( $p[6] ) : '',
 			);
 		}
 		uksort( $out, 'strnatcasecmp' );
@@ -124,7 +125,7 @@ class FTWS_CRM {
 	public static function clients_text() {
 		$lines = array();
 		foreach ( self::clients() as $c ) {
-			$lines[] = implode( ' | ', array( $c['nr'], $c['naam'], $c['contact'], $c['email'], $c['tel'], $c['notitie'] ) );
+			$lines[] = implode( ' | ', array( $c['nr'], $c['naam'], $c['contact'], $c['email'], $c['tel'], $c['notitie'], isset( $c['avg'] ) ? $c['avg'] : '' ) );
 		}
 		return implode( "\n", $lines );
 	}

@@ -12,11 +12,15 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op `/ftweb-status.php` = statische site.
 - `includes/class-ftws-uptime.php`: bereikbaarheid elke 15 min, melding na 2 mislukte checks en bij herstel.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
-- `includes/class-ftws-crm.php`: logboek per site (AJAX) en klantkaarten per klantnummer.
+- `includes/class-ftws-crm.php`: logboek per site (AJAX) en klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`).
+- `includes/class-ftws-editor.php`: AJAX-opslag voor de formulieren (site + klant in één formulier, klant, domein). Na opslaan site: `FTWS_Hub::refresh( $url )` controleert alleen die site.
 - `assets/hub.js`: dashboard met filters, sorteren, CSV, logboek; alle tekst via textContent.
 
-## Hub-regel
-`url | sleutel | hosting | klant | klantnummer | contract` (oud formaat zonder klantnummer wordt herkend).
+## Invoer
+Formulieren in het dashboard (primair). Tekstinvoer onder Instellingen > Geavanceerd:
+`url | sleutel | hosting | klant | klantnummer | contract | cookies | privacypagina` (oud formaat zonder klantnummer wordt herkend).
+Klanten: `klantnummer | naam | contactpersoon | e-mail | telefoon | notitie | verwerkersovereenkomst`.
+Cookies: ja/nee/cookiewall. Agent herkent cookiebanner-, trackingplugins en privacypagina (hints).
 
 ## Afspraken
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.

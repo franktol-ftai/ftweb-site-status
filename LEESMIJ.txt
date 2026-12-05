@@ -1,4 +1,4 @@
-FTWeb Site Status 1.1.0
+FTWeb Site Status 1.1.1
 =======================
 
 HUB (eenmalig, op je beheer-subdomein, bijv. status.ftweb.nl)
@@ -12,13 +12,14 @@ HUB (eenmalig, op je beheer-subdomein, bijv. status.ftweb.nl)
 ELKE KLANTSITE
 1. Installeer en activeer de plugin.
 2. Instellingen > FTWeb Site Status: kopieer de regel.
-3. Plak de regel in de hub en vul aan: | hosting | klant | klantnummer | contract
-   Voorbeeld: https://garageroest.nl | sleutel | WNed | Garage Roest | 1012 | ja
+3. In de hub: Websites > + Site toevoegen. Plak de regel bovenin het formulier
+   (adres en sleutel worden ingevuld) en vul hosting, privacy en klantgegevens aan.
+   Later aanpassen: knop Bewerken naast de site.
 
 STATISCHE SITES (zonder WordPress)
 1. Hub > Instellingen > Statische site toevoegen: vul het domein in en download ftweb-status.php.
 2. Zet het bestand in de hoofdmap van die site (naast index.html/index.php).
-3. Plak de getoonde regel bij Websites en vul hosting, klant, klantnummer en contract aan.
+3. Websites > + Site toevoegen en plak de getoonde regel bovenin het formulier.
 De hub ziet dan de PHP-versie en meldt nieuwe of gewijzigde PHP-bestanden.
 
 MELDINGEN

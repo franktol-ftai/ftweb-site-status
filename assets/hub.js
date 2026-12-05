@@ -155,7 +155,7 @@
 				});
 				var detail = el('tr', { class: 'ftws-detail', hidden: 'hidden' }, [el('td', { colspan: cfg.columns.length }, [cfg.detail(r)])]);
 				tr.addEventListener('click', function (e) {
-					if (e.target.tagName === 'A') { return; }
+					if (e.target.closest('a, button')) { return; }
 					if (detail.hasAttribute('hidden')) { detail.removeAttribute('hidden'); tr.classList.add('open'); }
 					else { detail.setAttribute('hidden', 'hidden'); tr.classList.remove('open'); }
 				});
@@ -246,6 +246,12 @@
 					test: function (r, v) { return r.contract === v; } },
 				{ key: 'woo', label: 'Webshop', type: 'select', options: [{ value: 'ja', label: 'WooCommerce' }, { value: 'nee', label: 'Geen webshop' }],
 					test: function (r, v) { return v === 'ja' ? !!r.woo : !r.woo; } },
+				{ key: 'avg', label: 'Verwerkersovereenkomst', type: 'select', options: [{ value: 'ja', label: 'Getekend' }, { value: 'nee', label: 'Niet getekend' }, { value: '?', label: 'Onbekend' }],
+					test: function (r, v) { return v === '?' ? !r.avg : r.avg === v; } },
+				{ key: 'cookies', label: 'Cookies', type: 'select', options: [{ value: 'ja', label: 'Cookies: ja' }, { value: 'nee', label: 'Cookies: nee' }, { value: 'cookiewall', label: 'Cookiewall' }, { value: '?', label: 'Onbekend' }],
+					test: function (r, v) { return v === '?' ? !r.cookies : r.cookies === v; } },
+				{ key: 'privacy', label: 'Privacypagina', type: 'select', options: [{ value: 'ja', label: 'Privacypagina: ja' }, { value: 'nee', label: 'Privacypagina: nee' }, { value: '?', label: 'Onbekend' }],
+					test: function (r, v) { return v === '?' ? !r.privacy : r.privacy === v; } },
 				{ key: 'cat', label: 'Signaal', type: 'select', options: Object.keys(CATS).map(function (k) { return { value: k, label: CATS[k] }; }),
 					test: function (r, v) { return r.flags.some(function (f) { return f.cat === v; }); } },
 				{ key: 'plugin', label: 'Plugin bevat…', type: 'text',
@@ -272,6 +278,9 @@
 				{ label: 'Klant', value: function (r) { return r.klant; } },
 				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
 				{ label: 'Contract', value: function (r) { return r.contract; } },
+				{ label: 'Verwerkersovereenkomst', value: function (r) { return r.avg; } },
+				{ label: 'Cookies', value: function (r) { return r.cookies; } },
+				{ label: 'Privacypagina', value: function (r) { return r.privacy; } },
 				{ label: 'Hosting', value: function (r) { return r.hosting; } },
 				{ label: 'Builder', value: function (r) { return r.builder; } },
 				{ label: 'PHP', value: function (r) { return r.php; } },
@@ -291,6 +300,9 @@
 			span.appendChild(el('a', { href: r.admin_url, target: '_blank', rel: 'noopener', class: 'button button-small ftws-admin-btn', text: 'Beheer' }));
 		} else if (r.type === 'static') {
 			span.appendChild(el('span', { class: 'ftws-badge', text: 'statisch' }));
+		}
+		if (r.id !== D.hubId) {
+			span.appendChild(el('button', { type: 'button', class: 'button-link ftws-edit', text: 'Bewerken', onclick: function () { openSiteForm(r); } }));
 		}
 		return span;
 	}
@@ -317,6 +329,7 @@
 		if (c.contact) { lines.push(el('div', { text: c.contact })); }
 		if (c.email) { lines.push(el('div', {}, [el('a', { href: 'mailto:' + c.email, text: c.email })])); }
 		if (c.tel) { lines.push(el('div', {}, [el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel })])); }
+		lines.push(el('div', { class: 'ftws-muted', text: 'Verwerkersovereenkomst: ' + (c.avg === 'ja' ? 'getekend' : c.avg === 'nee' ? 'niet getekend' : 'onbekend') }));
 		if (c.notitie) { lines.push(el('div', { class: 'ftws-muted', text: c.notitie })); }
 		lines.forEach(function (l) { box.appendChild(l); });
 		return box;
@@ -390,6 +403,11 @@
 		var card = clientCard(r.klantnr);
 		if (card) { top.appendChild(card); }
 		wrap.appendChild(top);
+		wrap.appendChild(el('div', { class: 'ftws-privacy' }, [
+			el('strong', { text: 'Privacy: ' }),
+			'cookies ' + (r.cookies || '?') + ' · privacypagina ' + (r.privacy || '?') + ' · verwerkersovereenkomst ' + (r.avg || '?'),
+			r.privacy_detect ? el('span', { class: 'ftws-muted', text: '  (gevonden op de site: ' + detectText(r.privacy_detect) + ')' }) : null
+		]));
 		wrap.appendChild(notesBlock(r.id));
 		if (r.error) { return wrap; }
 
@@ -498,7 +516,12 @@
 			],
 			columns: [
 				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: 'Domein', render: function (r) { return el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }); }, sort: function (r) { return r.domain; } },
+				{ label: 'Domein', render: function (r) {
+					return el('span', { class: 'ftws-site' }, [
+						el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }),
+						el('button', { type: 'button', class: 'button-link ftws-edit', text: 'Bewerken', onclick: function () { openDomainForm(r.domain); } })
+					]);
+				}, sort: function (r) { return r.domain; } },
 				{ label: 'Klant', render: function (r) { return r.klant; }, sort: function (r) { return r.klant; } },
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Website', render: webStatus },
@@ -573,7 +596,257 @@
 		d.addEventListener('input', upd);
 	}
 
+	/* ---------------------------------------------------------------- */
+	/* Formulieren                                                       */
+	/* ---------------------------------------------------------------- */
+
+	function detectText(p) {
+		var parts = [];
+		parts.push(p.cookie && p.cookie.length ? 'cookiebanner ' + p.cookie.join(', ') : 'geen cookiebanner-plugin');
+		if (p.tracking && p.tracking.length) { parts.push('tracking ' + p.tracking.join(', ')); }
+		parts.push(p.page ? 'privacypagina ingesteld' : 'geen privacypagina in WordPress');
+		return parts.join('; ');
+	}
+
+	var YESNO = [{ value: '', label: 'Onbekend' }, { value: 'ja', label: 'Ja' }, { value: 'nee', label: 'Nee' }];
+	var CLIENT_FIELDS = [
+		{ key: 'klantnummer', label: 'Klantnummer', list: 'ftws-client-list' },
+		{ key: 'naam', label: 'Klantnaam' },
+		{ key: 'contact', label: 'Contactpersoon' },
+		{ key: 'email', label: 'E-mail', type: 'email' },
+		{ key: 'tel', label: 'Telefoon', type: 'tel' },
+		{ key: 'avg', label: 'Verwerkersovereenkomst akkoord', options: YESNO },
+		{ key: 'notitie', label: 'Notitie over de klant', type: 'textarea' }
+	];
+
+	function clientList() {
+		var dl = document.getElementById('ftws-client-list');
+		if (!dl) {
+			dl = el('datalist', { id: 'ftws-client-list' });
+			document.body.appendChild(dl);
+		}
+		dl.textContent = '';
+		Object.keys(D.clients || {}).forEach(function (nr) { dl.appendChild(el('option', { value: nr, label: nr + ' ' + D.clients[nr].naam })); });
+	}
+
+	function modal(title, sections, values, onSave, onDelete) {
+		clientList();
+		var inputs = {};
+		var overlay = el('div', { class: 'ftws-modal-bg' });
+		var box = el('div', { class: 'ftws-modal', role: 'dialog', 'aria-label': title });
+		var msg = el('div', { class: 'ftws-modal-msg' });
+		box.appendChild(el('h2', { text: title }));
+		sections.forEach(function (sec) {
+			var fs = el('fieldset', { class: 'ftws-fs' }, [el('legend', { text: sec.title })]);
+			if (sec.intro) { fs.appendChild(sec.intro); }
+			var grid = el('div', { class: 'ftws-form-grid' });
+			sec.fields.forEach(function (f) {
+				var input;
+				if (f.options) {
+					input = el('select', {}, f.options.map(function (o) { return el('option', { value: o.value, text: o.label }); }));
+				} else if (f.type === 'textarea') {
+					input = el('textarea', { rows: '2' });
+				} else {
+					input = el('input', { type: f.type || 'text', placeholder: f.placeholder || '' });
+					if (f.list) { input.setAttribute('list', f.list); }
+				}
+				input.value = values[f.key] !== undefined && values[f.key] !== null ? values[f.key] : '';
+				input.name = f.key;
+				inputs[f.key] = input;
+				var lab = el('label', { class: 'ftws-field' + (f.type === 'textarea' || f.wide ? ' ftws-wide' : '') }, [el('span', { text: f.label }), input]);
+				if (f.help) { lab.appendChild(el('small', { class: 'ftws-muted', text: f.help })); }
+				grid.appendChild(lab);
+			});
+			fs.appendChild(grid);
+			box.appendChild(fs);
+		});
+		var save = el('button', { type: 'button', class: 'button button-primary', text: 'Opslaan' });
+		var cancel = el('button', { type: 'button', class: 'button', text: 'Annuleren' });
+		var actions = el('div', { class: 'ftws-modal-actions' }, [save, cancel]);
+		if (onDelete) {
+			var del = el('button', { type: 'button', class: 'button-link ftws-del', text: 'Verwijderen' });
+			del.addEventListener('click', function () { onDelete(close, msg); });
+			actions.appendChild(del);
+		}
+		box.appendChild(msg);
+		box.appendChild(actions);
+		overlay.appendChild(box);
+		document.body.appendChild(overlay);
+		function close() { overlay.remove(); document.removeEventListener('keydown', esc); }
+		function esc(e) { if (e.key === 'Escape') { close(); } }
+		document.addEventListener('keydown', esc);
+		cancel.addEventListener('click', close);
+		overlay.addEventListener('click', function (e) { if (e.target === overlay) { close(); } });
+		save.addEventListener('click', function () {
+			var data = {};
+			Object.keys(inputs).forEach(function (k) { data[k] = inputs[k].value; });
+			save.disabled = true;
+			save.textContent = 'Bezig…';
+			msg.textContent = '';
+			onSave(data, function (err) {
+				save.disabled = false;
+				save.textContent = 'Opslaan';
+				msg.textContent = err;
+			});
+		});
+		var first = box.querySelector('input, select, textarea');
+		if (first) { first.focus(); }
+		return inputs;
+	}
+
+	function editorPost(action, data, onOk, onErr) {
+		var body = new URLSearchParams();
+		body.append('action', action);
+		body.append('nonce', D.editorNonce);
+		Object.keys(data).forEach(function (k) { body.append(k, data[k] === undefined ? '' : data[k]); });
+		fetch(D.ajax, { method: 'POST', credentials: 'same-origin', body: body })
+			.then(function (res) { return res.json(); })
+			.then(function (json) { if (json && json.success) { onOk(json.data); } else { onErr(json && json.data ? json.data : 'Opslaan mislukt.'); } })
+			.catch(function () { onErr('Opslaan mislukt: geen verbinding.'); });
+	}
+
+	function reloadTo(tab) {
+		var u = new URL(window.location.href);
+		u.searchParams.set('tab', tab);
+		u.searchParams.delete('ftws_msg');
+		window.location.href = u.toString();
+	}
+
+	/** Vult klantvelden als een bestaand klantnummer wordt gekozen. */
+	function bindClientLookup(inputs) {
+		if (!inputs.klantnummer) { return; }
+		inputs.klantnummer.addEventListener('change', function () {
+			var c = (D.clients || {})[inputs.klantnummer.value.trim()];
+			if (!c) { return; }
+			['naam', 'contact', 'email', 'tel', 'avg', 'notitie'].forEach(function (k) { if (inputs[k]) { inputs[k].value = c[k] || ''; } });
+		});
+	}
+
+	function hostingOptions() {
+		return [{ value: '', label: 'Automatisch herkennen' }].concat((D.hostingOptions || []).map(function (h) { return { value: h, label: h }; }));
+	}
+
+	function openSiteForm(row) {
+		var cfg = null;
+		if (row) {
+			(D.siteConfig || []).forEach(function (s) {
+				var base = s.url.replace(/\/ftweb-status\.php$/i, '');
+				if (base.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') === row.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) { cfg = s; }
+			});
+		}
+		var nr = cfg ? (cfg.klantnummer || '') : '';
+		var c = (D.clients || {})[nr] || {};
+		var values = {
+			url: cfg ? cfg.url : '', key: cfg ? cfg.key : '', hosting: cfg ? cfg.hosting : '', contract: cfg ? cfg.contract : '',
+			cookies: cfg ? (cfg.cookies || '') : '', privacy: cfg ? (cfg.privacy || '') : '',
+			klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : ''), contact: c.contact || '', email: c.email || '', tel: c.tel || '', avg: c.avg || '', notitie: c.notitie || ''
+		};
+		var paste = null;
+		if (!cfg) {
+			paste = el('input', { type: 'text', class: 'large-text code', placeholder: 'Plak hier de regel van de site (https://… | sleutel …) om adres en sleutel in te vullen' });
+		}
+		var hint = row && row.privacy_detect ? el('p', { class: 'ftws-muted', text: 'Gevonden op de site: ' + detectText(row.privacy_detect) }) : null;
+		var inputs = modal(cfg ? 'Site bewerken: ' + row.host : 'Site toevoegen', [
+			{ title: 'Website', intro: paste, fields: [
+				{ key: 'url', label: 'Adres', placeholder: 'https://voorbeeld.nl', wide: true, help: 'Statische site: adres van het statusbestand, bijv. https://voorbeeld.nl/ftweb-status.php' },
+				{ key: 'key', label: 'Sleutel', wide: true, help: 'Staat op de site onder Instellingen > FTWeb Site Status' },
+				{ key: 'hosting', label: 'Hosting', options: hostingOptions() },
+				{ key: 'contract', label: 'Onderhoudscontract', options: YESNO }
+			] },
+			{ title: 'Privacy', intro: hint, fields: [
+				{ key: 'cookies', label: 'Bevat cookies', options: [{ value: '', label: 'Onbekend' }, { value: 'ja', label: 'Ja' }, { value: 'nee', label: 'Nee' }, { value: 'cookiewall', label: 'Cookiewall' }] },
+				{ key: 'privacy', label: 'Privacypagina', options: YESNO }
+			] },
+			{ title: 'Klant', intro: el('p', { class: 'ftws-muted', text: 'Kies een bestaand klantnummer om de gegevens over te nemen. Wijzigingen gelden voor alle sites van deze klant.' }), fields: CLIENT_FIELDS }
+		], values, function (data, fail) {
+			data.original = cfg ? cfg.url : '';
+			editorPost('ftws_site_save', data, function () { reloadTo('websites'); }, fail);
+		}, cfg ? function (close, msg) {
+			if (!window.confirm(row.host + ' uit het overzicht verwijderen? De plugin op de site zelf blijft staan.')) { return; }
+			editorPost('ftws_site_delete', { original: cfg.url }, function () { reloadTo('websites'); }, function (e) { msg.textContent = e; });
+		} : null);
+		bindClientLookup(inputs);
+		if (paste) {
+			paste.addEventListener('input', function () {
+				var parts = paste.value.split('|').map(function (x) { return x.trim(); });
+				if (parts[0]) { inputs.url.value = parts[0]; }
+				if (parts[1]) { inputs.key.value = parts[1]; }
+			});
+		}
+	}
+
+	function openDomainForm(domain) {
+		var cfg = null;
+		(D.domainConfig || []).forEach(function (d) { if (d.domain === domain) { cfg = d; } });
+		var nr = cfg ? (cfg.klantnummer || '') : '';
+		var c = (D.clients || {})[nr] || {};
+		var auto = domain && !cfg;
+		var inputs = modal(domain ? 'Domein bewerken: ' + domain : 'Domein toevoegen', [
+			{ title: 'Domein', intro: auto ? el('p', { class: 'ftws-muted', text: 'Dit domein komt automatisch mee via een website. Opslaan zet het ook in de domeinlijst.' }) : null, fields: [
+				{ key: 'domain', label: 'Domein', placeholder: 'voorbeeld.nl', wide: true }
+			] },
+			{ title: 'Klant', fields: [
+				{ key: 'klantnummer', label: 'Klantnummer', list: 'ftws-client-list' },
+				{ key: 'naam', label: 'Klantnaam' }
+			] }
+		], { domain: domain || '', klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : '') }, function (data, fail) {
+			data.original = cfg ? cfg.domain : '';
+			var cl = (D.clients || {})[data.klantnummer];
+			if (cl) { ['contact', 'email', 'tel', 'avg', 'notitie'].forEach(function (k) { data[k] = cl[k] || ''; }); }
+			editorPost('ftws_domain_save', data, function () { reloadTo('domeinen'); }, fail);
+		}, cfg ? function (close, msg) {
+			if (!window.confirm(domain + ' uit de domeinlijst verwijderen?')) { return; }
+			editorPost('ftws_domain_delete', { original: domain }, function () { reloadTo('domeinen'); }, function (e) { msg.textContent = e; });
+		} : null);
+		bindClientLookup(inputs);
+	}
+
+	function openClientForm(nr) {
+		var c = nr ? (D.clients || {})[nr] : null;
+		var values = c ? { klantnummer: c.nr, naam: c.naam, contact: c.contact, email: c.email, tel: c.tel, avg: c.avg || '', notitie: c.notitie } : {};
+		modal(c ? 'Klant bewerken: ' + c.naam : 'Klant toevoegen', [{ title: 'Klant', fields: CLIENT_FIELDS }], values, function (data, fail) {
+			data.original = c ? c.nr : '';
+			editorPost('ftws_client_save', data, function () { reloadTo('klanten'); }, fail);
+		}, c ? function (close, msg) {
+			if (!window.confirm('Klantkaart ' + c.nr + ' (' + c.naam + ') verwijderen? Sites en domeinen houden hun klantnummer.')) { return; }
+			editorPost('ftws_client_delete', { original: c.nr }, function () { reloadTo('klanten'); }, function (e) { msg.textContent = e; });
+		} : null);
+	}
+
+	function clientsView(root) {
+		var list = Object.keys(D.clients || {}).map(function (nr) { return D.clients[nr]; });
+		var counts = D.clientCounts || {};
+		if (!list.length) {
+			root.appendChild(el('p', { text: 'Nog geen klanten. Voeg een klant toe, of vul de klantgegevens in bij een site.' }));
+			return;
+		}
+		var t = el('table', { class: 'widefat striped ftws-clients' });
+		t.appendChild(el('thead', {}, [el('tr', {}, ['Nr.', 'Klant', 'Contactpersoon', 'E-mail', 'Telefoon', 'Verwerkersovk.', 'Sites', 'Domeinen', 'Notitie', ''].map(function (h) { return el('th', { text: h }); }))]));
+		var tb = el('tbody');
+		list.forEach(function (c) {
+			var n = counts[c.nr] || {};
+			tb.appendChild(el('tr', {}, [
+				el('td', { text: c.nr }), el('td', {}, [el('strong', { text: c.naam })]), el('td', { text: c.contact }),
+				el('td', {}, [c.email ? el('a', { href: 'mailto:' + c.email, text: c.email }) : '']),
+				el('td', {}, [c.tel ? el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel }) : '']),
+				el('td', {}, [c.avg === 'ja' ? dot('green') : c.avg === 'nee' ? dot('red') : dot('info'), ' ' + (c.avg || 'onbekend')]),
+				el('td', { text: String(n.sites || 0) }), el('td', { text: String(n.domains || 0) }), el('td', { text: c.notitie }),
+				el('td', {}, [el('button', { type: 'button', class: 'button button-small', text: 'Bewerken', onclick: function () { openClientForm(c.nr); } })])
+			]));
+		});
+		t.appendChild(tb);
+		root.appendChild(t);
+	}
+
 	document.addEventListener('DOMContentLoaded', function () {
+		var addSite = document.getElementById('ftws-add-site');
+		if (addSite) { addSite.addEventListener('click', function () { openSiteForm(null); }); }
+		var addDomain = document.getElementById('ftws-add-domain');
+		if (addDomain) { addDomain.addEventListener('click', function () { openDomainForm(''); }); }
+		var addClient = document.getElementById('ftws-add-client');
+		if (addClient) { addClient.addEventListener('click', function () { openClientForm(''); }); }
+		var cl = document.getElementById('ftws-clients');
+		if (cl) { clientsView(cl); }
 		var inc = document.getElementById('ftws-incidents');
 		if (inc) { incidentsView(inc); }
 		staticLineBuilder();

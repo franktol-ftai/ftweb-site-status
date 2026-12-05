@@ -107,6 +107,20 @@ class FTWS_Hub {
 		exit;
 	}
 
+	/** Haalt een site uit de opgeslagen resultaten (na verwijderen). */
+	public static function forget( $url ) {
+		$id   = FTWS_Util::site_id( FTWS_Static::base_url( $url ) );
+		$data = get_option( self::OPT_DATA );
+		if ( ! empty( $data['sites'] ) ) {
+			foreach ( $data['sites'] as $u => $r ) {
+				if ( FTWS_Util::site_id( $u ) === $id ) {
+					unset( $data['sites'][ $u ] );
+				}
+			}
+			update_option( self::OPT_DATA, $data, false );
+		}
+	}
+
 	public static function is_stale( $data ) {
 		return empty( $data['generated_at'] ) || ( time() - (int) $data['generated_at'] ) > self::STALE_HOURS * HOUR_IN_SECONDS;
 	}
@@ -122,7 +136,10 @@ class FTWS_Hub {
 	/* Verversen                                                           */
 	/* ------------------------------------------------------------------ */
 
-	public static function refresh() {
+	/**
+	 * Haalt alle sites op, of alleen de site met deze URL ($only); de rest blijft dan zoals hij was.
+	 */
+	public static function refresh( $only = null ) {
 		if ( ! self::enabled() ) {
 			return;
 		}
@@ -133,26 +150,41 @@ class FTWS_Hub {
 		$home     = home_url();
 		$home_key = FTWS_Util::site_id( $home );
 		$results  = array();
+		$only_id  = $only ? FTWS_Util::site_id( FTWS_Static::base_url( $only ) ) : null;
+
+		if ( $only_id ) {
+			$prev = get_option( self::OPT_DATA );
+			foreach ( ! empty( $prev['sites'] ) ? $prev['sites'] : array() as $u => $r ) {
+				if ( FTWS_Util::site_id( $u ) !== $only_id ) {
+					$results[ $u ] = $r;
+				}
+			}
+		}
 
 		// De hub zelf.
-		$results[ $home ] = array(
-			'url'    => $home,
-			'cfg'    => array(
-				'hosting'  => '',
-				'klant'       => 'FT Webdiensten (hub)',
-				'klantnummer' => '',
-				'contract'    => '',
-			),
-			'type'   => 'wordpress',
-			'ok'     => true,
-			'self'   => true,
-			'ssl'    => FTWS_Util::ssl_info( wp_parse_url( $home, PHP_URL_HOST ) ),
-			'report' => FTWS_Agent::build_report(),
-		);
+		if ( ! $only_id || $only_id === $home_key ) {
+			$results[ $home ] = array(
+				'url'    => $home,
+				'cfg'    => array(
+					'hosting'     => '',
+					'klant'       => 'FT Webdiensten (hub)',
+					'klantnummer' => '',
+					'contract'    => '',
+					'cookies'     => '',
+					'privacy'     => '',
+				),
+				'type'   => 'wordpress',
+				'ok'     => true,
+				'self'   => true,
+				'ssl'    => FTWS_Util::ssl_info( wp_parse_url( $home, PHP_URL_HOST ) ),
+				'report' => FTWS_Agent::build_report(),
+			);
+		}
 
 		$todo = array();
 		foreach ( self::sites_config() as $site ) {
-			if ( FTWS_Util::site_id( $site['url'] ) !== $home_key ) {
+			$sid = FTWS_Util::site_id( FTWS_Static::base_url( $site['url'] ) );
+			if ( $sid !== $home_key && ( ! $only_id || $sid === $only_id ) ) {
 				$todo[] = $site;
 			}
 		}
@@ -208,6 +240,8 @@ class FTWS_Hub {
 
 	public static function cfg( $site ) {
 		return array(
+			'cookies'     => isset( $site['cookies'] ) ? $site['cookies'] : '',
+			'privacy'     => isset( $site['privacy'] ) ? $site['privacy'] : '',
 			'hosting'     => isset( $site['hosting'] ) ? $site['hosting'] : '',
 			'klant'       => isset( $site['klant'] ) ? $site['klant'] : '',
 			'klantnummer' => isset( $site['klantnummer'] ) ? $site['klantnummer'] : '',
@@ -370,6 +404,17 @@ class FTWS_Hub {
 			}
 			if ( ! empty( $sec['xmlrpc'] ) ) {
 				$add( 'info', 'XML-RPC staat aan volgens WordPress', 'beveiliging' );
+			}
+
+			// Privacy en cookies (hints; jouw eigen invoer gaat voor).
+			if ( ! empty( $rep['privacy'] ) ) {
+				$manual_cookies = isset( $r['cfg']['cookies'] ) ? $r['cfg']['cookies'] : '';
+				if ( $rep['privacy']['tracking'] && ! $rep['privacy']['cookie'] && ! in_array( $manual_cookies, array( 'ja', 'cookiewall' ), true ) ) {
+					$add( 'info', 'Trackingplugin (' . implode( ', ', $rep['privacy']['tracking'] ) . ') zonder cookiebanner-plugin gevonden', 'privacy' );
+				}
+				if ( ! $rep['privacy']['page'] && 'ja' !== ( isset( $r['cfg']['privacy'] ) ? $r['cfg']['privacy'] : '' ) ) {
+					$add( 'info', 'Geen privacypagina ingesteld in WordPress (Instellingen > Privacy)', 'privacy' );
+				}
 			}
 
 			// Mail.
@@ -631,8 +676,9 @@ class FTWS_Hub {
 
 	/** Compacte data voor het dashboard (JavaScript). */
 	public static function dashboard_rows( $data ) {
-		$rows   = array();
-		$uptime = FTWS_Uptime::state();
+		$rows    = array();
+		$uptime  = FTWS_Uptime::state();
+		$clients = FTWS_CRM::clients();
 		foreach ( self::sorted( $data ) as $s ) {
 			$rep    = ! empty( $s['ok'] ) ? $s['report'] : array();
 			$g      = function ( $k, $default = null ) use ( $rep ) {
@@ -647,8 +693,12 @@ class FTWS_Hub {
 				'type'       => $type,
 				'host'       => FTWS_Util::bare_host( $s['url'] ),
 				'level'      => $s['level'],
-				'klant'      => $s['cfg']['klant'],
+				'klant'      => ( ! empty( $s['cfg']['klantnummer'] ) && ! empty( $clients[ $s['cfg']['klantnummer'] ]['naam'] ) ) ? $clients[ $s['cfg']['klantnummer'] ]['naam'] : $s['cfg']['klant'],
 				'klantnr'    => isset( $s['cfg']['klantnummer'] ) ? $s['cfg']['klantnummer'] : '',
+				'avg'        => ( ! empty( $s['cfg']['klantnummer'] ) && ! empty( $clients[ $s['cfg']['klantnummer'] ]['avg'] ) ) ? $clients[ $s['cfg']['klantnummer'] ]['avg'] : '',
+				'cookies'    => isset( $s['cfg']['cookies'] ) ? $s['cfg']['cookies'] : '',
+				'privacy'    => isset( $s['cfg']['privacy'] ) ? $s['cfg']['privacy'] : '',
+				'privacy_detect' => $g( 'privacy' ),
 				'contract'   => $s['cfg']['contract'],
 				'hosting'    => $s['hosting'],
 				'builders'   => 'static' === $type ? array( 'Statisch' ) : wp_list_pluck( (array) $g( 'builders', array() ), 'label' ),
