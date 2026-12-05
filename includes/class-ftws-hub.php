@@ -237,7 +237,7 @@ class FTWS_Hub {
 		if ( 200 !== $code || ! is_array( $body ) || empty( $body['wp_version'] ) ) {
 			$msg = 'HTTP ' . $code;
 			if ( 401 === $code || 403 === $code ) {
-				$msg .= ' (sleutel klopt niet, of een firewall blokkeert de hub)';
+				$msg .= ' (sleutel klopt niet, of een beveiligingsplugin/firewall blokkeert de REST API, bijv. Shield Security: sta namespace ftweb-status toe)';
 			} elseif ( 404 === $code ) {
 				$msg .= ' (plugin niet actief of REST API uitgeschakeld)';
 			} elseif ( 200 === $code ) {
