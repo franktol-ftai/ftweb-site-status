@@ -92,6 +92,29 @@ class FTWS_Agent {
 		'hotjar'                                => 'Hotjar',
 	);
 
+	/** Plugins (en mu-plugins) die beheer op afstand mogelijk maken. Sleutel = map of bestandsnaam. */
+	const REMOTE_PLUGINS = array(
+		'worker'                     => 'ManageWP Worker',
+		'0-worker'                   => 'ManageWP Worker (loader)',
+		'mainwp-child'               => 'MainWP Child',
+		'mainwp-child-reports'       => 'MainWP Child Reports',
+		'iwp-client'                 => 'InfiniteWP Client',
+		'wpremote'                   => 'WP Remote',
+		'blogvault-real-time-backup' => 'BlogVault',
+		'malcare-security'           => 'MalCare',
+		'wp-health'                  => 'WP Umbrella',
+		'wp-umbrella'                => 'WP Umbrella',
+		'cmc-client'                 => 'CMC Client',
+		'wpmudev-updates'            => 'WPMU DEV Dashboard',
+		'jetpack-protect'            => null, // geen beheer op afstand
+		'managewp'                   => 'ManageWP',
+		'godaddy-pro'                => 'GoDaddy Pro (ManageWP)',
+		'ithemes-sync'               => 'iThemes Sync',
+		'solid-central'              => 'Solid Central',
+		'wp-time-capsule'            => 'WP Time Capsule',
+		'remote-management'          => 'Remote Management',
+	);
+
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'wp_login', array( __CLASS__, 'track_login' ), 10, 0 );
@@ -401,8 +424,16 @@ class FTWS_Agent {
 				'registered' => $u->user_registered,
 			);
 		}
+		$remote = array();
+		foreach ( self::plugins() as $p ) {
+			$k = strtolower( $p['slug'] );
+			if ( ! empty( self::REMOTE_PLUGINS[ $k ] ) ) {
+				$remote[] = self::REMOTE_PLUGINS[ $k ] . ( $p['active'] ? '' : ' (inactief)' );
+			}
+		}
 		return array(
 			'admins'       => $admins,
+			'remote'       => array_values( array_unique( $remote ) ),
 			'admin_count'  => isset( $counts['avail_roles']['administrator'] ) ? (int) $counts['avail_roles']['administrator'] : 0,
 			'admin_user'   => (bool) username_exists( 'admin' ),
 			'file_edit'    => ! ( ( defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT ) || ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS ) ),

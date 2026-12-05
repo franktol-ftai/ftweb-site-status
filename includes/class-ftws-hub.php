@@ -393,6 +393,9 @@ class FTWS_Hub {
 			if ( ! empty( $sec['admin_user'] ) ) {
 				$add( 'orange', 'Er bestaat een gebruiker met de naam "admin"', 'beveiliging' );
 			}
+			if ( ! empty( $sec['remote'] ) ) {
+				$add( 'orange', 'Externe beheertoegang gevonden: ' . implode( ', ', $sec['remote'] ) . '. Gebruik je dit zelf niet? Verwijderen (ook uit mu-plugins).', 'beveiliging' );
+			}
 			if ( ! empty( $sec['users_can_register'] ) ) {
 				$add( 'orange', 'Iedereen kan zich registreren (Instellingen > Algemeen)', 'beveiliging' );
 			}

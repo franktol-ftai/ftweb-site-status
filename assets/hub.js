@@ -466,6 +466,7 @@
 			['Bestandseditor', r.security.file_edit ? 'aan' : 'uit'], ['XML-RPC', r.security.xmlrpc ? 'aan' : 'uit'],
 			['Registratie open', r.security.users_can_register ? 'ja' : 'nee'],
 			['Beheerders', (r.security.admins || []).map(function (a) { return a.login; }).join(', ')],
+			['Externe beheertoegang', (r.security.remote || []).join(', ') || 'geen'],
 			['SMTP', r.mail.smtp.join(', ') || 'geen'], ['Formulieren', r.mail.forms.join(', ') || '-']
 		])]));
 		grid.appendChild(el('div', {}, [el('h4', { text: 'Activiteit en techniek' }), kv([
