@@ -92,8 +92,23 @@
 		filterBar.appendChild(reset);
 		filterBar.appendChild(csv);
 
+		var sortCol = null, sortDir = 1;
 		var hr = el('tr');
-		cfg.columns.forEach(function (c) { hr.appendChild(el('th', { text: c.label })); });
+		cfg.columns.forEach(function (c, i) {
+			var th = el('th', { text: c.label });
+			if (c.sort) {
+				th.className = 'ftws-sortable';
+				th.title = 'Klik om te sorteren';
+				th.addEventListener('click', function () {
+					sortDir = sortCol === i ? -sortDir : 1;
+					sortCol = i;
+					hr.querySelectorAll('th').forEach(function (h) { h.removeAttribute('data-dir'); });
+					th.setAttribute('data-dir', sortDir === 1 ? 'asc' : 'desc');
+					render();
+				});
+			}
+			hr.appendChild(th);
+		});
 		thead.appendChild(hr);
 
 		root.appendChild(filterBar);
@@ -111,6 +126,15 @@
 
 		function render() {
 			var rows = current();
+			if (sortCol !== null) {
+				var key = cfg.columns[sortCol].sort;
+				rows = rows.slice().sort(function (a, b) {
+					var va = key(a), vb = key(b);
+					var ea = va === '' || va === null || va === undefined, eb = vb === '' || vb === null || vb === undefined;
+					if (ea || eb) { return ea === eb ? 0 : (ea ? 1 : -1); } // lege waarden altijd onderaan
+					return sortDir * String(va).localeCompare(String(vb), 'nl', { numeric: true });
+				});
+			}
 			var c = counts(rows);
 			summary.textContent = '';
 			summary.appendChild(el('span', { text: rows.length + ' van ' + cfg.rows.length + ' ' + cfg.noun }));
@@ -227,16 +251,17 @@
 				{ key: 'plugin', label: 'Plugin bevat…', type: 'text',
 					test: function (r, v) { return r.plugins.some(function (p) { return (p.slug + ' ' + p.name).toLowerCase().indexOf(v) !== -1; }); } },
 				{ key: 'q', label: 'Zoek site of klant…', type: 'text',
-					test: function (r, v) { return (r.host + ' ' + r.klant).toLowerCase().indexOf(v) !== -1; } }
+					test: function (r, v) { return (r.host + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(v) !== -1; } }
 			],
 			columns: [
-				{ label: '', render: function (r) { return dot(r.level); } },
-				{ label: 'Site', render: function (r) { return el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.host }); } },
-				{ label: 'Klant', render: function (r) { return r.klant + (r.contract === 'ja' ? ' ✓' : ''); } },
-				{ label: 'Hosting', render: function (r) { return r.hosting; } },
-				{ label: 'Builder', render: function (r) { return r.builder; } },
-				{ label: 'PHP', render: function (r) { return r.php || '-'; } },
-				{ label: 'WP', render: function (r) { return r.wp || '-'; } },
+				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
+				{ label: 'Site', render: function (r) { return el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.host }); }, sort: function (r) { return r.host; } },
+				{ label: 'Klant', render: function (r) { return r.klant + (r.contract === 'ja' ? ' ✓' : ''); }, sort: function (r) { return r.klant; } },
+				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
+				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
+				{ label: 'Builder', render: function (r) { return r.builder; }, sort: function (r) { return r.builder; } },
+				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
+				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
 				{ label: 'Signalen', render: flagSummary }
 			],
 			detail: siteDetail,
@@ -244,6 +269,7 @@
 				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
 				{ label: 'Site', value: function (r) { return r.host; } },
 				{ label: 'Klant', value: function (r) { return r.klant; } },
+				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
 				{ label: 'Contract', value: function (r) { return r.contract; } },
 				{ label: 'Hosting', value: function (r) { return r.hosting; } },
 				{ label: 'Builder', value: function (r) { return r.builder; } },
@@ -348,20 +374,21 @@
 				{ key: 'klant', label: 'Klant', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.klant; })); },
 					test: function (r, v) { return r.klant === v; } },
 				{ key: 'q', label: 'Zoek domein…', type: 'text',
-					test: function (r, v) { return (r.domain + ' ' + r.klant).toLowerCase().indexOf(v) !== -1; } }
+					test: function (r, v) { return (r.domain + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(v) !== -1; } }
 			],
 			columns: [
-				{ label: '', render: function (r) { return dot(r.level); } },
-				{ label: 'Domein', render: function (r) { return el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }); } },
-				{ label: 'Klant', render: function (r) { return r.klant; } },
+				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
+				{ label: 'Domein', render: function (r) { return el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }); }, sort: function (r) { return r.domain; } },
+				{ label: 'Klant', render: function (r) { return r.klant; }, sort: function (r) { return r.klant; } },
+				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Website', render: webStatus },
-				{ label: 'Hosting', render: function (r) { return r.hosting || '-'; } },
+				{ label: 'Hosting', render: function (r) { return r.hosting || '-'; }, sort: function (r) { return r.hosting; } },
 				{ label: 'DNS', render: function (r) { return r.dns || '-'; } },
 				{ label: 'Mail', render: function (r) { return r.mail || '-'; } },
 				{ label: 'SPF', render: function (r) { return r.mx.length ? r.spf : '-'; } },
 				{ label: 'DMARC', render: function (r) { return r.mx.length ? r.dmarc : '-'; } },
 				{ label: 'SSL', render: function (r) { return r.ssl_days !== null ? r.ssl_days + ' d' : '-'; } },
-				{ label: 'Verloopt', render: function (r) { return typeof r.expires === 'number' ? r.expires + ' d' : r.expires; } }
+				{ label: 'Verloopt', render: function (r) { return typeof r.expires === 'number' ? r.expires + ' d' : r.expires; }, sort: function (r) { return typeof r.expires === 'number' ? r.expires : ''; } }
 			],
 			detail: function (r) {
 				var wrap = el('div', { class: 'ftws-detail-inner' });
@@ -377,6 +404,7 @@
 				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
 				{ label: 'Domein', value: function (r) { return r.domain; } },
 				{ label: 'Klant', value: function (r) { return r.klant; } },
+				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
 				{ label: 'Website', value: webStatus },
 				{ label: 'Hosting', value: function (r) { return r.hosting; } },
 				{ label: 'DNS', value: function (r) { return r.dns; } },

@@ -165,6 +165,7 @@ class FTWS_Admin {
 			$rows[] = array(
 				'domain'   => $it['domain'],
 				'klant'    => $it['klant'],
+				'klantnr'  => isset( $it['klantnummer'] ) ? $it['klantnummer'] : '',
 				'level'    => $it['level'],
 				'is_site'  => $it['is_site'],
 				'hosting'  => $it['hosting'],
@@ -289,7 +290,10 @@ class FTWS_Admin {
 		exit;
 	}
 
-	/** Regel: https://site.nl | sleutel | hosting | klant | contract */
+	/**
+	 * Regel: https://site.nl | sleutel | hosting | klant | klantnummer | contract
+	 * Het oude formaat zonder klantnummer (contract op plek 5) wordt herkend.
+	 */
 	private static function parse_sites( $raw ) {
 		$out = array();
 		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
@@ -305,19 +309,22 @@ class FTWS_Admin {
 			if ( ! $url ) {
 				continue;
 			}
-			$contract = isset( $p[4] ) ? strtolower( $p[4] ) : '';
-			$out[]    = array(
-				'url'      => untrailingslashit( $url ),
-				'key'      => sanitize_text_field( $p[1] ),
-				'hosting'  => isset( $p[2] ) ? sanitize_text_field( $p[2] ) : '',
-				'klant'    => isset( $p[3] ) ? sanitize_text_field( $p[3] ) : '',
-				'contract' => in_array( $contract, array( 'ja', 'nee' ), true ) ? $contract : '',
+			$old_format = 5 === count( $p ) && in_array( strtolower( $p[4] ), array( 'ja', 'nee' ), true );
+			$klantnr    = $old_format ? '' : ( isset( $p[4] ) ? sanitize_text_field( $p[4] ) : '' );
+			$contract   = strtolower( $old_format ? $p[4] : ( isset( $p[5] ) ? $p[5] : '' ) );
+			$out[]      = array(
+				'url'         => untrailingslashit( $url ),
+				'key'         => sanitize_text_field( $p[1] ),
+				'hosting'     => isset( $p[2] ) ? sanitize_text_field( $p[2] ) : '',
+				'klant'       => isset( $p[3] ) ? sanitize_text_field( $p[3] ) : '',
+				'klantnummer' => $klantnr,
+				'contract'    => in_array( $contract, array( 'ja', 'nee' ), true ) ? $contract : '',
 			);
 		}
 		return $out;
 	}
 
-	/** Regel: domein.nl | klant */
+	/** Regel: domein.nl | klant | klantnummer */
 	private static function parse_domains( $raw ) {
 		$out = array();
 		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
@@ -331,8 +338,9 @@ class FTWS_Admin {
 				continue;
 			}
 			$out[ $d ] = array(
-				'domain' => $d,
-				'klant'  => isset( $p[1] ) ? sanitize_text_field( $p[1] ) : '',
+				'domain'      => $d,
+				'klant'       => isset( $p[1] ) ? sanitize_text_field( $p[1] ) : '',
+				'klantnummer' => isset( $p[2] ) ? sanitize_text_field( $p[2] ) : '',
 			);
 		}
 		return array_values( $out );
@@ -373,8 +381,8 @@ class FTWS_Admin {
 			<p>Deze plugin geeft alleen informatie aan de hub en kan op deze site niets wijzigen.</p>
 
 			<h2>Regel voor de hub</h2>
-			<p>Plak deze regel in de hub bij <em>Websites</em>. Vul daarachter eventueel hosting, klant en contract aan.</p>
-			<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( home_url() . ' | ' . FTWS_Agent::key() . ' |  |  | ' ); ?>"></p>
+			<p>Plak deze regel in de hub bij <em>Websites</em>. Vul daarachter eventueel hosting, klant, klantnummer en contract aan.</p>
+			<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( home_url() . ' | ' . FTWS_Agent::key() . ' |  |  |  | ' ); ?>"></p>
 			<?php self::button( 'new_site_key', 'Nieuwe sleutel maken' ); ?>
 
 			<hr>
@@ -465,27 +473,28 @@ class FTWS_Admin {
 		$next_d  = wp_next_scheduled( FTWS_Domains::CRON );
 		?>
 		<h2>Websites</h2>
-		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | contract</code><br>
+		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | klantnummer | contract</code><br>
 		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.</p>
 		<form method="post">
 			<?php wp_nonce_field( 'ftws' ); ?>
 			<input type="hidden" name="ftws_action" value="save_sites">
 			<textarea name="sites" rows="14" class="large-text code" placeholder="https://garageroest.nl | abc123... | WNed | Garage Roest | ja"><?php
 			foreach ( $sites as $s ) {
-				echo esc_textarea( $s['url'] . ' | ' . $s['key'] . ' | ' . $s['hosting'] . ' | ' . $s['klant'] . ' | ' . $s['contract'] ) . "\n";
+				echo esc_textarea( $s['url'] . ' | ' . $s['key'] . ' | ' . $s['hosting'] . ' | ' . $s['klant'] . ' | ' . ( isset( $s['klantnummer'] ) ? $s['klantnummer'] : '' ) . ' | ' . $s['contract'] ) . "\n";
 			}
 			?></textarea>
 			<p><button class="button button-primary">Websites opslaan</button> <span class="ftws-muted"><?php echo count( $sites ); ?> sites</span></p>
 		</form>
 
 		<h2>Domeinen</h2>
-		<p>Eén domein per regel, eventueel met klant: <code>domein.nl | klant</code>. De domeinen van je websites worden automatisch meegenomen.</p>
+		<p>Eén domein per regel, eventueel met klant en klantnummer: <code>domein.nl | klant | klantnummer</code>. De domeinen van je websites worden automatisch meegenomen.</p>
 		<form method="post">
 			<?php wp_nonce_field( 'ftws' ); ?>
 			<input type="hidden" name="ftws_action" value="save_domains">
 			<textarea name="domains" rows="14" class="large-text code" placeholder="voorbeeld.nl | Klantnaam"><?php
 			foreach ( $domains as $d ) {
-				echo esc_textarea( $d['domain'] . ( $d['klant'] ? ' | ' . $d['klant'] : '' ) ) . "\n";
+				$nr = isset( $d['klantnummer'] ) ? $d['klantnummer'] : '';
+				echo esc_textarea( $d['domain'] . ( $d['klant'] || $nr ? ' | ' . $d['klant'] : '' ) . ( $nr ? ' | ' . $nr : '' ) ) . "\n";
 			}
 			?></textarea>
 			<p><button class="button button-primary">Domeinen opslaan</button> <span class="ftws-muted"><?php echo count( $domains ); ?> domeinen</span></p>

@@ -137,8 +137,9 @@ class FTWS_Hub {
 			'url'    => $home,
 			'cfg'    => array(
 				'hosting'  => '',
-				'klant'    => 'FT Webdiensten (hub)',
-				'contract' => '',
+				'klant'       => 'FT Webdiensten (hub)',
+				'klantnummer' => '',
+				'contract'    => '',
 			),
 			'ok'     => true,
 			'self'   => true,
@@ -200,8 +201,9 @@ class FTWS_Hub {
 			'url' => $site['url'],
 			'cfg' => array(
 				'hosting'  => isset( $site['hosting'] ) ? $site['hosting'] : '',
-				'klant'    => isset( $site['klant'] ) ? $site['klant'] : '',
-				'contract' => isset( $site['contract'] ) ? $site['contract'] : '',
+				'klant'       => isset( $site['klant'] ) ? $site['klant'] : '',
+				'klantnummer' => isset( $site['klantnummer'] ) ? $site['klantnummer'] : '',
+				'contract'    => isset( $site['contract'] ) ? $site['contract'] : '',
 			),
 			'ok'  => false,
 			'ssl' => FTWS_Util::ssl_info( wp_parse_url( $site['url'], PHP_URL_HOST ) ),
@@ -489,7 +491,7 @@ class FTWS_Hub {
 		foreach ( $sites as $s ) {
 			$meta = array( 'hosting: ' . $s['hosting'] );
 			if ( $s['cfg']['klant'] ) {
-				$meta[] = 'klant: ' . $s['cfg']['klant'];
+				$meta[] = 'klant: ' . $s['cfg']['klant'] . ( ! empty( $s['cfg']['klantnummer'] ) ? ' (#' . $s['cfg']['klantnummer'] . ')' : '' );
 			}
 			if ( $s['cfg']['contract'] ) {
 				$meta[] = 'contract: ' . $s['cfg']['contract'];
@@ -543,6 +545,7 @@ class FTWS_Hub {
 				'host'       => FTWS_Util::bare_host( $s['url'] ),
 				'level'      => $s['level'],
 				'klant'      => $s['cfg']['klant'],
+				'klantnr'    => isset( $s['cfg']['klantnummer'] ) ? $s['cfg']['klantnummer'] : '',
 				'contract'   => $s['cfg']['contract'],
 				'hosting'    => $s['hosting'],
 				'builders'   => $rep ? wp_list_pluck( $rep['builders'], 'label' ) : array(),

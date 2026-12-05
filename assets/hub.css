@@ -24,3 +24,7 @@
 .ftws-kv dd { margin: 0; word-break: break-word; }
 .ftws-sub { margin-top: 4px; }
 .ftws-sub .ftws-has-update td { background: #fcf9e8; }
+.ftws-table th.ftws-sortable { cursor: pointer; user-select: none; }
+.ftws-table th.ftws-sortable:hover { text-decoration: underline; }
+.ftws-table th[data-dir="asc"]::after { content: " ▲"; font-size: 10px; }
+.ftws-table th[data-dir="desc"]::after { content: " ▼"; font-size: 10px; }

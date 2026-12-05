@@ -86,17 +86,26 @@ class FTWS_Domains {
 		foreach ( self::config() as $row ) {
 			$d         = FTWS_Util::bare_host( $row['domain'] );
 			$out[ $d ] = array(
-				'domain' => $d,
-				'klant'  => isset( $row['klant'] ) ? $row['klant'] : '',
+				'domain'      => $d,
+				'klant'       => isset( $row['klant'] ) ? $row['klant'] : '',
+				'klantnummer' => isset( $row['klantnummer'] ) ? $row['klantnummer'] : '',
 			);
 		}
 		foreach ( FTWS_Hub::sites_config() as $s ) {
 			$d = FTWS_Util::bare_host( $s['url'] );
 			if ( ! isset( $out[ $d ] ) ) {
 				$out[ $d ] = array(
-					'domain' => $d,
-					'klant'  => isset( $s['klant'] ) ? $s['klant'] : '',
+					'domain'      => $d,
+					'klant'       => isset( $s['klant'] ) ? $s['klant'] : '',
+					'klantnummer' => isset( $s['klantnummer'] ) ? $s['klantnummer'] : '',
 				);
+			} else {
+				// Lege klantgegevens in de domeinlijst aanvullen vanuit de website.
+				foreach ( array( 'klant', 'klantnummer' ) as $f ) {
+					if ( '' === $out[ $d ][ $f ] && ! empty( $s[ $f ] ) ) {
+						$out[ $d ][ $f ] = $s[ $f ];
+					}
+				}
 			}
 		}
 		ksort( $out );
@@ -239,6 +248,7 @@ class FTWS_Domains {
 			$items[ $d ] = array(
 				'domain'       => $d,
 				'klant'        => $row['klant'],
+				'klantnummer'  => $row['klantnummer'],
 				'is_site'      => isset( $sites[ $d ] ),
 				'a'            => $a,
 				'www'          => $cname ? 'CNAME ' . $cname : implode( ', ', $www ),
@@ -459,7 +469,7 @@ class FTWS_Domains {
 			if ( isset( $it['expires']['days'] ) ) {
 				$parts[] = 'verloopt over ' . $it['expires']['days'] . ' d';
 			}
-			$o[] = '[' . $labels[ $it['level'] ] . '] ' . $it['domain'] . ( $it['klant'] ? ' (' . $it['klant'] . ')' : '' ) . ' | ' . implode( ' | ', $parts );
+			$o[] = '[' . $labels[ $it['level'] ] . '] ' . $it['domain'] . ( $it['klant'] ? ' (' . $it['klant'] . ( ! empty( $it['klantnummer'] ) ? ' #' . $it['klantnummer'] : '' ) . ')' : '' ) . ' | ' . implode( ' | ', $parts );
 			foreach ( $it['flags'] as $f ) {
 				if ( 'info' !== $f['level'] ) {
 					$o[] = '  - ' . $labels[ $f['level'] ] . ': ' . $f['text'];

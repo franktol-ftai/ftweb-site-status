@@ -12,8 +12,8 @@ HUB (eenmalig, op je beheer-subdomein, bijv. status.ftweb.nl)
 ELKE KLANTSITE
 1. Installeer en activeer de plugin.
 2. Instellingen > FTWeb Site Status: kopieer de regel.
-3. Plak de regel in de hub en vul aan: | hosting | klant | contract
-   Voorbeeld: https://garageroest.nl | sleutel | WNed | Garage Roest | ja
+3. Plak de regel in de hub en vul aan: | hosting | klant | klantnummer | contract
+   Voorbeeld: https://garageroest.nl | sleutel | WNed | Garage Roest | 1012 | ja
 
 LET OP
 - Wie de plugin activeert, is de eigenaar. Voor andere beheerders (bijv. de klant)
