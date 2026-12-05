@@ -244,9 +244,10 @@ class FTWS_Admin {
 
 			case 'save_sites':
 				update_option( FTWS_Hub::OPT_SITES, self::parse_sites( isset( $_POST['sites'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sites'] ) ) : '' ), false );
+				FTWS_Hub::refresh(); // direct controleren, zodat nieuwe sites meteen zichtbaar zijn
 				$page = self::HUB_SLUG;
-				$tab  = 'instellingen';
-				$msg  = 'saved';
+				$tab  = 'websites';
+				$msg  = 'saved_checked';
 				break;
 
 			case 'save_domains':
@@ -357,6 +358,7 @@ class FTWS_Admin {
 			'site_key'  => 'Nieuwe sitesleutel aangemaakt. Werk de regel in de hub bij.',
 			'hub_key'   => 'Nieuwe hub-sleutel aangemaakt. Geef Claude de nieuwe link.',
 			'saved'     => 'Opgeslagen.',
+			'saved_checked' => 'Opgeslagen en alle websites gecontroleerd.',
 			'refreshed' => 'Ververst.',
 		);
 		$m = isset( $_GET['ftws_msg'] ) ? sanitize_key( wp_unslash( $_GET['ftws_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
