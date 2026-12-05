@@ -255,7 +255,8 @@
 			],
 			columns: [
 				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: 'Site', render: function (r) { return el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.host }); }, sort: function (r) { return r.host; } },
+				{ label: 'Online', render: uptimeCell, sort: function (r) { return r.uptime ? (r.uptime.up ? 1 : 0) : 2; } },
+				{ label: 'Site', render: siteCell, sort: function (r) { return r.host; } },
 				{ label: 'Klant', render: function (r) { return r.klant + (r.contract === 'ja' ? ' ✓' : ''); }, sort: function (r) { return r.klant; } },
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
@@ -284,11 +285,129 @@
 		});
 	}
 
+	function siteCell(r) {
+		var span = el('span', { class: 'ftws-site' }, [el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.host })]);
+		if (r.admin_url) {
+			span.appendChild(el('a', { href: r.admin_url, target: '_blank', rel: 'noopener', class: 'button button-small ftws-admin-btn', text: 'Beheer' }));
+		} else if (r.type === 'static') {
+			span.appendChild(el('span', { class: 'ftws-badge', text: 'statisch' }));
+		}
+		return span;
+	}
+
+	function uptimeCell(r) {
+		if (!r.uptime) { return el('span', { class: 'ftws-muted', text: '-' }); }
+		if (r.uptime.up) {
+			return el('span', { title: 'Bereikbaar sinds ' + fmtDateTime(r.uptime.since) }, [dot('green'), r.uptime.fails ? ' 1x mislukt' : '']);
+		}
+		return el('span', { title: r.uptime.error }, [dot('red'), ' plat sinds ' + fmtDateTime(r.uptime.since)]);
+	}
+
+	function fmtDateTime(ts) {
+		if (!ts) { return '-'; }
+		var d = new Date(ts * 1000);
+		return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+	}
+
+	function clientCard(nr) {
+		var c = nr && D.clients ? D.clients[nr] : null;
+		if (!c) { return null; }
+		var box = el('div', { class: 'ftws-card' }, [el('h4', { text: 'Klant ' + c.nr + ': ' + c.naam })]);
+		var lines = [];
+		if (c.contact) { lines.push(el('div', { text: c.contact })); }
+		if (c.email) { lines.push(el('div', {}, [el('a', { href: 'mailto:' + c.email, text: c.email })])); }
+		if (c.tel) { lines.push(el('div', {}, [el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel })])); }
+		if (c.notitie) { lines.push(el('div', { class: 'ftws-muted', text: c.notitie })); }
+		lines.forEach(function (l) { box.appendChild(l); });
+		return box;
+	}
+
+	function notesBlock(siteId) {
+		var box = el('div', { class: 'ftws-notes' });
+		function draw(list) {
+			box.textContent = '';
+			var now = new Date();
+			var monthMin = list.filter(function (n) {
+				var d = new Date(n.time * 1000);
+				return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+			}).reduce(function (a, n) { return a + (parseInt(n.minutes, 10) || 0); }, 0);
+			box.appendChild(el('h4', { text: 'Logboek' + (monthMin ? ' (' + monthMin + ' min deze maand)' : '') }));
+
+			var text = el('textarea', { rows: '2', class: 'large-text', placeholder: 'Wat heb je gedaan? Bijv. menu aangepast' });
+			var min = el('input', { type: 'number', min: '0', step: '5', class: 'small-text', placeholder: 'min' });
+			var date = el('input', { type: 'date', value: D.today || '' });
+			var btn = el('button', { type: 'button', class: 'button button-primary', text: 'Toevoegen' });
+			btn.addEventListener('click', function (e) {
+				e.stopPropagation();
+				if (!text.value.trim()) { text.focus(); return; }
+				btn.disabled = true;
+				post('ftws_note_add', { site: siteId, text: text.value, minutes: min.value || 0, date: date.value }, function (list2) { D.notes[siteId] = list2; draw(list2); }, function () { btn.disabled = false; });
+			});
+			[text, min, date].forEach(function (i) { i.addEventListener('click', function (e) { e.stopPropagation(); }); });
+			box.appendChild(el('div', { class: 'ftws-note-form' }, [text, el('div', {}, [min, ' minuten ', date, ' ', btn])]));
+
+			var ul = el('ul', { class: 'ftws-note-list' });
+			list.forEach(function (n) {
+				var del = el('button', { type: 'button', class: 'button-link ftws-del', text: 'verwijderen' });
+				del.addEventListener('click', function (e) {
+					e.stopPropagation();
+					if (!window.confirm('Deze notitie verwijderen?')) { return; }
+					post('ftws_note_delete', { site: siteId, id: n.id }, function (list2) { D.notes[siteId] = list2; draw(list2); });
+				});
+				ul.appendChild(el('li', {}, [
+					el('strong', { text: fmtDate(n.time) }), ' ',
+					el('span', { class: 'ftws-muted', text: (n.minutes ? n.minutes + ' min · ' : '') + n.user }), ' ', del,
+					el('div', { class: 'ftws-note-text', text: n.text })
+				]));
+			});
+			if (!list.length) { ul.appendChild(el('li', { class: 'ftws-muted', text: 'Nog geen notities.' })); }
+			box.appendChild(ul);
+		}
+		D.notes = D.notes || {};
+		draw(D.notes[siteId] || []);
+		return box;
+	}
+
+	function post(action, data, ok, always) {
+		var body = new URLSearchParams();
+		body.append('action', action);
+		body.append('nonce', D.nonce);
+		Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+		fetch(D.ajax, { method: 'POST', credentials: 'same-origin', body: body })
+			.then(function (res) { return res.json(); })
+			.then(function (json) {
+				if (json && json.success) { ok(json.data); } else { window.alert('Opslaan mislukt: ' + (json && json.data ? json.data : 'onbekende fout')); }
+			})
+			.catch(function () { window.alert('Opslaan mislukt: geen verbinding'); })
+			.then(function () { if (always) { always(); } });
+	}
+
 	function siteDetail(r) {
 		var wrap = el('div', { class: 'ftws-detail-inner' });
-		wrap.appendChild(el('h4', { text: 'Signalen' }));
-		wrap.appendChild(flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : ''));
+		var top = el('div', { class: 'ftws-top' });
+		var left = el('div', {}, [el('h4', { text: 'Signalen' }), flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')]);
+		top.appendChild(left);
+		var card = clientCard(r.klantnr);
+		if (card) { top.appendChild(card); }
+		wrap.appendChild(top);
+		wrap.appendChild(notesBlock(r.id));
 		if (r.error) { return wrap; }
+
+		if (r.type === 'static') {
+			var f = r.files || {};
+			wrap.appendChild(el('h4', { text: 'Statische site' }));
+			wrap.appendChild(kv([
+				['PHP', r.php], ['Bewaakte bestanden', f.count],
+				['Nieuw sinds vorige check', f.changes && f.changes['new'].length ? f.changes['new'].join(', ') : 'geen'],
+				['Gewijzigd', f.changes && f.changes.changed.length ? f.changes.changed.join(', ') : 'geen'],
+				['Verwijderd', f.changes && f.changes.removed.length ? f.changes.removed.join(', ') : 'geen'],
+				['SSL', r.ssl_days !== null ? r.ssl_days + ' dagen geldig' : '-']
+			]));
+			var rec = f.recent || {};
+			wrap.appendChild(el('h4', { text: 'Laatst gewijzigde bestanden' }));
+			wrap.appendChild(el('ul', {}, Object.keys(rec).map(function (k) { return el('li', { text: fmtDate(rec[k]) + '  ' + k }); })));
+			return wrap;
+		}
 
 		var grid = el('div', { class: 'ftws-grid' });
 		grid.appendChild(el('div', {}, [el('h4', { text: 'Algemeen' }), kv([
@@ -296,9 +415,10 @@
 			['SSL', r.ssl_days !== null ? r.ssl_days + ' dagen geldig' : '-'], ['Server', r.server ? r.server.hostname : '']
 		])]));
 		grid.appendChild(el('div', {}, [el('h4', { text: 'Beveiliging en mail' }), kv([
-			['Beheerders', r.security.admin_count], ['Gebruiker "admin"', r.security.admin_user ? 'ja' : 'nee'],
+			['Aantal beheerders', r.security.admin_count], ['Gebruiker "admin"', r.security.admin_user ? 'ja' : 'nee'],
 			['Bestandseditor', r.security.file_edit ? 'aan' : 'uit'], ['XML-RPC', r.security.xmlrpc ? 'aan' : 'uit'],
 			['Registratie open', r.security.users_can_register ? 'ja' : 'nee'],
+			['Beheerders', (r.security.admins || []).map(function (a) { return a.login; }).join(', ')],
 			['SMTP', r.mail.smtp.join(', ') || 'geen'], ['Formulieren', r.mail.forms.join(', ') || '-']
 		])]));
 		grid.appendChild(el('div', {}, [el('h4', { text: 'Activiteit en techniek' }), kv([
@@ -392,7 +512,10 @@
 			],
 			detail: function (r) {
 				var wrap = el('div', { class: 'ftws-detail-inner' });
-				wrap.appendChild(flagList(r.flags.filter(function (f) { return f.level !== 'green'; })));
+				var top = el('div', { class: 'ftws-top' }, [el('div', {}, [flagList(r.flags.filter(function (f) { return f.level !== 'green'; }))])]);
+				var card = clientCard(r.klantnr);
+				if (card) { top.appendChild(card); }
+				wrap.appendChild(top);
 				wrap.appendChild(kv([
 					['A-record', r.a.join(', ')], ['www', r.www], ['Nameservers', r.ns.join(', ')], ['MX', r.mx.join(', ')],
 					['SPF', r.spf_raw.join(' | ')], ['DMARC-beleid', r.dmarc],
@@ -420,7 +543,40 @@
 		});
 	}
 
+	function incidentsView(root) {
+		var down = (D.sites || []).filter(function (r) { return r.uptime && !r.uptime.up; });
+		var inc = (D.incidents || []).slice(0, 5);
+		if (!down.length && !inc.length) {
+			root.appendChild(el('p', { class: 'ftws-muted', text: D.uptimeTime ? 'Bereikbaarheid laatst gecheckt: ' + D.uptimeTime + '. Geen storingen.' : 'Bereikbaarheid nog niet gecheckt.' }));
+			return;
+		}
+		var box = el('div', { class: 'ftws-incidents' + (down.length ? ' ftws-down' : '') });
+		if (down.length) {
+			box.appendChild(el('strong', { text: 'Nu niet bereikbaar: ' + down.map(function (r) { return r.host; }).join(', ') }));
+		}
+		if (inc.length) {
+			box.appendChild(el('div', { class: 'ftws-muted', text: 'Recente storingen: ' + inc.map(function (i) {
+				return i.host + ' ' + fmtDateTime(i.start) + (i.end ? ' (' + Math.max(1, Math.round((i.end - i.start) / 60)) + ' min)' : ' (nog bezig)');
+			}).join(' · ') }));
+		}
+		root.appendChild(box);
+	}
+
+	function staticLineBuilder() {
+		var d = document.getElementById('ftws-static-domain');
+		var line = document.getElementById('ftws-static-line');
+		if (!d || !line) { return; }
+		var upd = function () {
+			var host = d.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+			line.value = host ? 'https://' + host + '/ftweb-status.php | ' + line.getAttribute('data-key') + ' |  |  |  | ' : '';
+		};
+		d.addEventListener('input', upd);
+	}
+
 	document.addEventListener('DOMContentLoaded', function () {
+		var inc = document.getElementById('ftws-incidents');
+		if (inc) { incidentsView(inc); }
+		staticLineBuilder();
 		var s = document.getElementById('ftws-sites');
 		if (s) { sitesView(s); }
 		var d = document.getElementById('ftws-domains');

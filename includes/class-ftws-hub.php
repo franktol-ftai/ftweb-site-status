@@ -13,6 +13,7 @@ class FTWS_Hub {
 	const OPT_KEY     = 'ftweb_status_hub_key';
 	const OPT_DATA    = 'ftweb_status_hub_data';
 	const OPT_SEEN    = 'ftweb_status_hub_seen';
+	const OPT_ADMINS  = 'ftweb_status_hub_admins';
 	const CRON        = 'ftweb_status_hub_refresh';
 	const CRON_ONCE   = 'ftweb_status_hub_refresh_once';
 
@@ -26,6 +27,7 @@ class FTWS_Hub {
 	const STALE_HOURS           = 20;
 	const DORMANT_DAYS          = 365;
 	const CRON_LATE_MIN         = 360;
+	const NEW_ADMIN_DAYS        = 7;
 
 	const HOSTING_OPTIONS = array( 'SG Cloud', 'SG GoGeek', 'WNed', 'Kinsta' );
 
@@ -101,7 +103,7 @@ class FTWS_Hub {
 		nocache_headers();
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
-		echo self::render_text( $data ) . "\n" . FTWS_Domains::render_text( $domains ); // phpcs:ignore WordPress.Security.EscapeOutput -- platte tekst.
+		echo self::render_text( $data ) . "\n" . FTWS_Uptime::render_text() . "\n" . FTWS_Domains::render_text( $domains ); // phpcs:ignore WordPress.Security.EscapeOutput -- platte tekst.
 		exit;
 	}
 
@@ -141,6 +143,7 @@ class FTWS_Hub {
 				'klantnummer' => '',
 				'contract'    => '',
 			),
+			'type'   => 'wordpress',
 			'ok'     => true,
 			'self'   => true,
 			'ssl'    => FTWS_Util::ssl_info( wp_parse_url( $home, PHP_URL_HOST ) ),
@@ -158,13 +161,15 @@ class FTWS_Hub {
 			$reqs = array();
 			foreach ( $batch as $i => $site ) {
 				$reqs[ $i ] = array(
-					'url'     => add_query_arg(
-						array(
-							'rest_route' => '/' . FTWS_NS . '/report',
-							'nc'         => time(),
+					'url'     => FTWS_Static::is_static_url( $site['url'] )
+						? add_query_arg( 'nc', time(), $site['url'] )
+						: add_query_arg(
+							array(
+								'rest_route' => '/' . FTWS_NS . '/report',
+								'nc'         => time(),
+							),
+							trailingslashit( $site['url'] )
 						),
-						trailingslashit( $site['url'] )
-					),
 					'headers' => array(
 						'X-FTWeb-Key'   => $site['key'],
 						'Cache-Control' => 'no-cache',
@@ -173,7 +178,8 @@ class FTWS_Hub {
 			}
 			$responses = FTWS_Util::multi_get( $reqs, 30, false );
 			foreach ( $batch as $i => $site ) {
-				$results[ $site['url'] ] = self::parse( $site, $responses[ $i ] );
+				$parsed                    = self::parse( $site, $responses[ $i ] );
+				$results[ $parsed['url'] ] = $parsed;
 			}
 		}
 
@@ -184,6 +190,10 @@ class FTWS_Hub {
 			$results[ $url ] = self::evaluate( $url, $r, $seen_old, $seen_new );
 		}
 		self::compare_own_plugins( $results );
+		self::check_new_admins( $results );
+		foreach ( $results as $url => $r ) {
+			$results[ $url ]['flags'] = self::sort_flags( $r['flags'] );
+		}
 
 		update_option( self::OPT_SEEN, $seen_new, false );
 		update_option(
@@ -196,16 +206,24 @@ class FTWS_Hub {
 		);
 	}
 
+	public static function cfg( $site ) {
+		return array(
+			'hosting'     => isset( $site['hosting'] ) ? $site['hosting'] : '',
+			'klant'       => isset( $site['klant'] ) ? $site['klant'] : '',
+			'klantnummer' => isset( $site['klantnummer'] ) ? $site['klantnummer'] : '',
+			'contract'    => isset( $site['contract'] ) ? $site['contract'] : '',
+		);
+	}
+
 	private static function parse( $site, $res ) {
+		if ( FTWS_Static::is_static_url( $site['url'] ) ) {
+			return FTWS_Static::parse( $site, $res, self::cfg( $site ) );
+		}
 		$out = array(
-			'url' => $site['url'],
-			'cfg' => array(
-				'hosting'  => isset( $site['hosting'] ) ? $site['hosting'] : '',
-				'klant'       => isset( $site['klant'] ) ? $site['klant'] : '',
-				'klantnummer' => isset( $site['klantnummer'] ) ? $site['klantnummer'] : '',
-				'contract'    => isset( $site['contract'] ) ? $site['contract'] : '',
-			),
-			'ok'  => false,
+			'url'  => $site['url'],
+			'cfg'  => self::cfg( $site ),
+			'type' => 'wordpress',
+			'ok'   => false,
 			'ssl' => FTWS_Util::ssl_info( wp_parse_url( $site['url'], PHP_URL_HOST ) ),
 		);
 
@@ -276,6 +294,10 @@ class FTWS_Hub {
 
 		if ( empty( $r['ok'] ) ) {
 			$add( 'red', 'Rapport niet opgehaald: ' . ( isset( $r['error'] ) ? $r['error'] : 'onbekende fout' ), 'bereik' );
+		} elseif ( isset( $r['type'] ) && 'static' === $r['type'] ) {
+			$rep = $r['report'];
+			self::php_flags( $rep['php_version'], $add );
+			FTWS_Static::flags( $rep, $add );
 		} else {
 			$rep = $r['report'];
 			if ( ! $r['hosting'] && ! empty( $rep['hosting_guess'] ) ) {
@@ -286,12 +308,7 @@ class FTWS_Hub {
 				$add( 'info', 'FTWeb Site Status ' . $rep['plugin_version'] . ' is verouderd (hub: ' . FTWS_VERSION . ')', 'eigen' );
 			}
 
-			// PHP.
-			if ( version_compare( $rep['php_version'], self::PHP_RED_BELOW, '<' ) ) {
-				$add( 'red', 'PHP ' . $rep['php_version'] . ' krijgt geen beveiligingsupdates meer', 'php' );
-			} elseif ( version_compare( $rep['php_version'], self::PHP_ORANGE_BELOW, '<' ) ) {
-				$add( 'orange', 'PHP ' . $rep['php_version'] . ' is (bijna) einde ondersteuning, plan een upgrade', 'php' );
-			}
+			self::php_flags( $rep['php_version'], $add );
 
 			// WordPress zelf.
 			if ( ! empty( $rep['core_update'] ) ) {
@@ -392,6 +409,78 @@ class FTWS_Hub {
 		return $r;
 	}
 
+	private static function php_flags( $version, $add ) {
+		if ( version_compare( $version, self::PHP_RED_BELOW, '<' ) ) {
+			$add( 'red', 'PHP ' . $version . ' krijgt geen beveiligingsupdates meer', 'php' );
+		} elseif ( version_compare( $version, self::PHP_ORANGE_BELOW, '<' ) ) {
+			$add( 'orange', 'PHP ' . $version . ' is (bijna) einde ondersteuning, plan een upgrade', 'php' );
+		}
+	}
+
+	/**
+	 * Nieuwe beheerders: vergelijkt met eerder geziene beheerders per site.
+	 * De eerste keer geldt als uitgangspunt. Een nieuwe beheerder blijft 7 dagen rood
+	 * en geeft direct een melding.
+	 */
+	private static function check_new_admins( &$results ) {
+		$known = get_option( self::OPT_ADMINS, array() );
+		$known = is_array( $known ) ? $known : array();
+		$now   = time();
+		foreach ( $results as $url => $r ) {
+			if ( empty( $r['ok'] ) || empty( $r['report']['security']['admins'] ) ) {
+				continue;
+			}
+			$id    = FTWS_Util::site_id( $url );
+			$first = ! isset( $known[ $id ] );
+			foreach ( $r['report']['security']['admins'] as $a ) {
+				$login = $a['login'];
+				if ( ! isset( $known[ $id ][ $login ] ) ) {
+					$known[ $id ][ $login ] = $first ? 0 : $now; // 0 = bestond al bij eerste controle
+					if ( ! $first ) {
+						FTWS_Alerts::send(
+							'Nieuwe beheerder op ' . FTWS_Util::bare_host( $url ),
+							'Er is een nieuwe beheerder "' . $login . '" (' . $a['email'] . ') gevonden op ' . $url . '. Niet zelf aangemaakt? Controleer de site direct.',
+							'high'
+						);
+					}
+				}
+				$seen = (int) $known[ $id ][ $login ];
+				if ( $seen && ( $now - $seen ) < self::NEW_ADMIN_DAYS * DAY_IN_SECONDS ) {
+					$results[ $url ]['flags'][] = array(
+						'level' => 'red',
+						'text'  => 'Nieuwe beheerder: ' . $login . ' (' . $a['email'] . '), gezien op ' . wp_date( 'j M Y', $seen ) . '. Zelf aangemaakt?',
+						'cat'   => 'beveiliging',
+					);
+				}
+			}
+			$results[ $url ]['level'] = self::level_of( $results[ $url ]['flags'] );
+		}
+		update_option( self::OPT_ADMINS, $known, false );
+	}
+
+	/** Signalen ordenen: rood, oranje, info (volgorde binnen een niveau blijft gelijk). */
+	public static function sort_flags( $flags ) {
+		$order = array(
+			'red'    => 0,
+			'orange' => 1,
+			'info'   => 2,
+		);
+		$i     = 0;
+		foreach ( $flags as $k => $f ) {
+			$flags[ $k ]['_o'] = $order[ $f['level'] ] * 1000 + $i++;
+		}
+		usort(
+			$flags,
+			function ( $a, $b ) {
+				return $a['_o'] - $b['_o'];
+			}
+		);
+		foreach ( $flags as $k => $f ) {
+			unset( $flags[ $k ]['_o'] );
+		}
+		return $flags;
+	}
+
 	public static function level_of( $flags ) {
 		$level = 'green';
 		foreach ( $flags as $f ) {
@@ -412,7 +501,7 @@ class FTWS_Hub {
 			if ( empty( $r['ok'] ) ) {
 				continue;
 			}
-			foreach ( $r['report']['plugins'] as $p ) {
+			foreach ( isset( $r['report']['plugins'] ) ? (array) $r['report']['plugins'] : array() as $p ) {
 				if ( ! empty( $p['own'] ) && ( ! isset( $newest[ $p['slug'] ] ) || version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '>' ) ) ) {
 					$newest[ $p['slug'] ] = array(
 						'version' => $p['version'],
@@ -425,7 +514,7 @@ class FTWS_Hub {
 			if ( empty( $r['ok'] ) ) {
 				continue;
 			}
-			foreach ( $r['report']['plugins'] as $p ) {
+			foreach ( isset( $r['report']['plugins'] ) ? (array) $r['report']['plugins'] : array() as $p ) {
 				if ( ! empty( $p['own'] ) && version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '<' ) ) {
 					$results[ $url ]['flags'][] = array(
 						'level' => 'orange',
@@ -460,6 +549,9 @@ class FTWS_Hub {
 	}
 
 	public static function builder_label( $r ) {
+		if ( isset( $r['type'] ) && 'static' === $r['type'] ) {
+			return 'Statisch';
+		}
 		if ( empty( $r['ok'] ) || empty( $r['report']['builders'] ) ) {
 			return '-';
 		}
@@ -497,7 +589,9 @@ class FTWS_Hub {
 				$meta[] = 'contract: ' . $s['cfg']['contract'];
 			}
 			$o[] = '[' . $labels[ $s['level'] ] . '] ' . FTWS_Util::bare_host( $s['url'] ) . ' | ' . implode( ' | ', $meta );
-			if ( ! empty( $s['ok'] ) ) {
+			if ( ! empty( $s['ok'] ) && 'static' === $s['type'] ) {
+				$o[] = '  Statische site | PHP ' . $s['report']['php_version'] . ' | ' . $s['report']['file_count'] . ' bestanden bewaakt | SSL ' . ( isset( $s['ssl']['days_left'] ) ? $s['ssl']['days_left'] . ' d' : '?' );
+			} elseif ( ! empty( $s['ok'] ) ) {
 				$rep = $s['report'];
 				$o[] = '  WP ' . $rep['wp_version'] . ' | PHP ' . $rep['php_version'] . ' | builder: ' . self::builder_label( $s ) . ( $rep['woocommerce'] ? ' | WooCommerce ' . $rep['woocommerce'] : '' ) . ' | SSL ' . ( isset( $s['ssl']['days_left'] ) ? $s['ssl']['days_left'] . ' d' : '?' );
 			}
@@ -537,35 +631,50 @@ class FTWS_Hub {
 
 	/** Compacte data voor het dashboard (JavaScript). */
 	public static function dashboard_rows( $data ) {
-		$rows = array();
+		$rows   = array();
+		$uptime = FTWS_Uptime::state();
 		foreach ( self::sorted( $data ) as $s ) {
-			$rep    = ! empty( $s['ok'] ) ? $s['report'] : null;
+			$rep    = ! empty( $s['ok'] ) ? $s['report'] : array();
+			$g      = function ( $k, $default = null ) use ( $rep ) {
+				return isset( $rep[ $k ] ) ? $rep[ $k ] : $default;
+			};
+			$type   = isset( $s['type'] ) ? $s['type'] : 'wordpress';
+			$id     = FTWS_Util::site_id( $s['url'] );
 			$rows[] = array(
+				'id'         => $id,
 				'url'        => $s['url'],
+				'admin_url'  => 'static' === $type ? '' : trailingslashit( $s['url'] ) . 'wp-admin/',
+				'type'       => $type,
 				'host'       => FTWS_Util::bare_host( $s['url'] ),
 				'level'      => $s['level'],
 				'klant'      => $s['cfg']['klant'],
 				'klantnr'    => isset( $s['cfg']['klantnummer'] ) ? $s['cfg']['klantnummer'] : '',
 				'contract'   => $s['cfg']['contract'],
 				'hosting'    => $s['hosting'],
-				'builders'   => $rep ? wp_list_pluck( $rep['builders'], 'label' ) : array(),
+				'builders'   => 'static' === $type ? array( 'Statisch' ) : wp_list_pluck( (array) $g( 'builders', array() ), 'label' ),
 				'builder'    => self::builder_label( $s ),
-				'php'        => $rep ? $rep['php_version'] : '',
-				'php_minor'  => $rep ? FTWS_Util::minor( $rep['php_version'] ) : '',
-				'wp'         => $rep ? $rep['wp_version'] : '',
-				'woo'        => $rep ? $rep['woocommerce'] : null,
+				'php'        => (string) $g( 'php_version', '' ),
+				'php_minor'  => $g( 'php_version' ) ? FTWS_Util::minor( $g( 'php_version' ) ) : '',
+				'wp'         => (string) $g( 'wp_version', '' ),
+				'woo'        => $g( 'woocommerce' ),
 				'ssl_days'   => isset( $s['ssl']['days_left'] ) ? $s['ssl']['days_left'] : null,
 				'flags'      => $s['flags'],
 				'auto'       => $s['auto_pending'],
 				'error'      => isset( $s['error'] ) ? $s['error'] : '',
-				'plugins'    => $rep ? $rep['plugins'] : array(),
-				'themes'     => $rep ? $rep['themes'] : array(),
-				'mail'       => $rep ? $rep['mail'] : null,
-				'security'   => $rep ? $rep['security'] : null,
-				'activity'   => $rep ? $rep['activity'] : null,
-				'tech'       => $rep ? $rep['tech'] : null,
-				'db'         => $rep ? $rep['db_version'] : '',
-				'server'     => $rep ? $rep['server'] : null,
+				'plugins'    => (array) $g( 'plugins', array() ),
+				'themes'     => (array) $g( 'themes', array() ),
+				'mail'       => $g( 'mail' ),
+				'security'   => $g( 'security' ),
+				'activity'   => $g( 'activity' ),
+				'tech'       => $g( 'tech' ),
+				'db'         => (string) $g( 'db_version', '' ),
+				'server'     => $g( 'server' ),
+				'files'      => 'static' === $type ? array(
+					'count'   => $g( 'file_count', 0 ),
+					'changes' => $g( 'changes' ),
+					'recent'  => $g( 'recent_files', array() ),
+				) : null,
+				'uptime'     => isset( $uptime['sites'][ $id ] ) ? $uptime['sites'][ $id ] : null,
 			);
 		}
 		return $rows;

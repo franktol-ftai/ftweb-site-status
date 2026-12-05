@@ -347,7 +347,16 @@ class FTWS_Agent {
 
 	private static function security() {
 		$counts = count_users();
+		$admins = array();
+		foreach ( get_users( array( 'role' => 'administrator', 'number' => 50, 'fields' => array( 'user_login', 'user_email', 'user_registered' ) ) ) as $u ) {
+			$admins[] = array(
+				'login'      => $u->user_login,
+				'email'      => $u->user_email,
+				'registered' => $u->user_registered,
+			);
+		}
 		return array(
+			'admins'       => $admins,
 			'admin_count'  => isset( $counts['avail_roles']['administrator'] ) ? (int) $counts['avail_roles']['administrator'] : 0,
 			'admin_user'   => (bool) username_exists( 'admin' ),
 			'file_edit'    => ! ( ( defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT ) || ( defined( 'DISALLOW_FILE_MODS' ) && DISALLOW_FILE_MODS ) ),

@@ -28,3 +28,19 @@
 .ftws-table th.ftws-sortable:hover { text-decoration: underline; }
 .ftws-table th[data-dir="asc"]::after { content: " ▲"; font-size: 10px; }
 .ftws-table th[data-dir="desc"]::after { content: " ▼"; font-size: 10px; }
+.ftws-site { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ftws-admin-btn { line-height: 1.6 !important; min-height: 0 !important; }
+.ftws-badge { background: #f0f0f1; border-radius: 3px; padding: 1px 6px; font-size: 11px; color: #50575e; }
+.ftws-top { display: grid; grid-template-columns: 1fr minmax(220px, 320px); gap: 16px; align-items: start; }
+.ftws-card { background: #fff; border: 1px solid #dcdcde; border-radius: 4px; padding: 10px 14px; }
+.ftws-card h4 { margin-top: 0; }
+.ftws-notes { margin-top: 8px; }
+.ftws-note-form textarea { margin-bottom: 4px; }
+.ftws-note-list { margin: 8px 0 0; }
+.ftws-note-list li { border-left: 3px solid #dcdcde; padding: 2px 0 2px 8px; margin-bottom: 6px; }
+.ftws-note-text { white-space: pre-wrap; }
+.ftws-del { color: #b32d2e !important; font-size: 12px; }
+.ftws-incidents { padding: 8px 12px; background: #fff; border-left: 4px solid #dba617; margin: 8px 0; }
+.ftws-incidents.ftws-down { border-left-color: #d63638; }
+.ftws-log { margin: 0; }
+@media (max-width: 900px) { .ftws-top { grid-template-columns: 1fr; } }

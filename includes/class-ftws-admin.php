@@ -19,6 +19,7 @@ class FTWS_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FTWS_FILE ), array( __CLASS__, 'action_links' ) );
 		add_filter( 'all_plugins', array( __CLASS__, 'hide_from_list' ) );
+		add_action( 'admin_post_ftws_static_file', array( 'FTWS_Static', 'download' ) );
 		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'hide_from_updates' ) );
 	}
 
@@ -91,6 +92,14 @@ class FTWS_Admin {
 			FTWS_Domains::OPT_LIST,
 			FTWS_Domains::OPT_DATA,
 			FTWS_Domains::OPT_RDAP,
+			FTWS_Hub::OPT_ADMINS,
+			FTWS_Static::OPT_MANIFESTS,
+			FTWS_Alerts::OPT_EMAIL,
+			FTWS_Alerts::OPT_NTFY,
+			FTWS_Alerts::OPT_LOG,
+			FTWS_Uptime::OPT_STATE,
+			FTWS_CRM::OPT_NOTES,
+			FTWS_CRM::OPT_CLIENTS,
 		);
 		foreach ( $opts as $o ) {
 			delete_option( $o );
@@ -114,10 +123,11 @@ class FTWS_Admin {
 		if ( ! wp_next_scheduled( FTWS_Domains::CRON ) ) {
 			wp_schedule_event( self::next_time( '06:20' ), 'daily', FTWS_Domains::CRON );
 		}
+		FTWS_Uptime::schedule();
 	}
 
 	public static function unschedule() {
-		foreach ( array( FTWS_Hub::CRON, FTWS_Hub::CRON_ONCE, FTWS_Domains::CRON, FTWS_Domains::CRON_ONCE ) as $h ) {
+		foreach ( array( FTWS_Hub::CRON, FTWS_Hub::CRON_ONCE, FTWS_Domains::CRON, FTWS_Domains::CRON_ONCE, FTWS_Uptime::CRON ) as $h ) {
 			wp_clear_scheduled_hook( $h );
 		}
 	}
@@ -132,6 +142,9 @@ class FTWS_Admin {
 	}
 
 	public static function menu() {
+		if ( FTWS_Hub::enabled() && ! wp_next_scheduled( FTWS_Uptime::CRON ) ) {
+			FTWS_Uptime::schedule(); // na een update van een oudere versie
+		}
 		if ( self::hidden_for_current_user() ) {
 			return;
 		}
@@ -155,6 +168,13 @@ class FTWS_Admin {
 			'sitesTime'    => ! empty( $sites['generated_at'] ) ? wp_date( 'j M Y H:i', $sites['generated_at'] ) : '',
 			'domains'      => $domains ? array_values( self::domain_rows( $domains ) ) : array(),
 			'domainsTime'  => ! empty( $domains['generated_at'] ) ? wp_date( 'j M Y H:i', $domains['generated_at'] ) : '',
+			'notes'        => FTWS_CRM::notes(),
+			'clients'      => FTWS_CRM::clients(),
+			'uptimeTime'   => FTWS_Uptime::state()['checked_at'] ? wp_date( 'j M H:i', FTWS_Uptime::state()['checked_at'] ) : '',
+			'incidents'    => array_slice( FTWS_Uptime::state()['incidents'], 0, 30 ),
+			'ajax'         => admin_url( 'admin-ajax.php' ),
+			'nonce'        => wp_create_nonce( FTWS_CRM::NONCE ),
+			'today'        => wp_date( 'Y-m-d' ),
 		);
 		wp_add_inline_script( 'ftws-hub', 'window.FTWS_DATA = ' . wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 	}
@@ -255,6 +275,36 @@ class FTWS_Admin {
 				$page = self::HUB_SLUG;
 				$tab  = 'instellingen';
 				$msg  = 'saved';
+				break;
+
+			case 'save_alerts':
+				$email = isset( $_POST['alert_email'] ) ? sanitize_email( wp_unslash( $_POST['alert_email'] ) ) : '';
+				update_option( FTWS_Alerts::OPT_EMAIL, is_email( $email ) ? $email : '', false );
+				update_option( FTWS_Alerts::OPT_NTFY, isset( $_POST['ntfy_topic'] ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', wp_unslash( $_POST['ntfy_topic'] ) ) : '', false );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
+			case 'test_alert':
+				$via  = FTWS_Alerts::send( 'Testmelding', 'Dit is een testmelding van je FTWeb Status-hub. Werkt prima!' );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = $via ? 'test_ok' : 'test_fail';
+				break;
+
+			case 'save_clients':
+				update_option( FTWS_CRM::OPT_CLIENTS, FTWS_CRM::parse_clients( isset( $_POST['clients'] ) ? sanitize_textarea_field( wp_unslash( $_POST['clients'] ) ) : '' ), false );
+				$page = self::HUB_SLUG;
+				$tab  = 'klanten';
+				$msg  = 'saved';
+				break;
+
+			case 'check_uptime':
+				FTWS_Uptime::check();
+				$page = self::HUB_SLUG;
+				$tab  = 'websites';
+				$msg  = 'refreshed';
 				break;
 
 			case 'refresh_sites':
@@ -360,6 +410,8 @@ class FTWS_Admin {
 			'saved'     => 'Opgeslagen.',
 			'saved_checked' => 'Opgeslagen en alle websites gecontroleerd.',
 			'refreshed' => 'Ververst.',
+			'test_ok'   => 'Testmelding verstuurd. Controleer je mail en (als ingesteld) je telefoon.',
+			'test_fail' => 'Testmelding kon niet worden verstuurd. Controleer het e-mailadres en de mailinstellingen van deze site.',
 		);
 		$m = isset( $_GET['ftws_msg'] ) ? sanitize_key( wp_unslash( $_GET['ftws_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( isset( $msgs[ $m ] ) ) {
@@ -430,6 +482,7 @@ class FTWS_Admin {
 		$tabs = array(
 			'websites'     => 'Websites',
 			'domeinen'     => 'Domeinen',
+			'klanten'      => 'Klanten',
 			'instellingen' => 'Instellingen',
 		);
 		?>
@@ -446,7 +499,9 @@ class FTWS_Admin {
 				<div class="ftws-bar">
 					<span id="ftws-sites-time" class="ftws-muted"></span>
 					<?php self::button( 'refresh_sites', 'Websites nu controleren', 'button button-primary' ); ?>
+					<?php self::button( 'check_uptime', 'Bereikbaarheid nu checken' ); ?>
 				</div>
+				<div id="ftws-incidents"></div>
 				<div id="ftws-sites" data-view="sites"></div>
 			<?php elseif ( 'domeinen' === $tab ) : ?>
 				<div class="ftws-bar">
@@ -454,10 +509,60 @@ class FTWS_Admin {
 					<?php self::button( 'refresh_domains', 'Domeinen nu controleren', 'button button-primary' ); ?>
 				</div>
 				<div id="ftws-domains" data-view="domains"></div>
+			<?php elseif ( 'klanten' === $tab ) : ?>
+				<?php self::render_clients(); ?>
 			<?php else : ?>
 				<?php self::render_hub_settings(); ?>
 			<?php endif; ?>
 		</div>
+		<?php
+	}
+
+	private static function render_clients() {
+		$clients = FTWS_CRM::clients();
+		$count   = array();
+		foreach ( FTWS_Hub::sites_config() as $s ) {
+			if ( ! empty( $s['klantnummer'] ) ) {
+				$count[ $s['klantnummer'] ]['sites'] = ( isset( $count[ $s['klantnummer'] ]['sites'] ) ? $count[ $s['klantnummer'] ]['sites'] : 0 ) + 1;
+			}
+		}
+		foreach ( FTWS_Domains::config() as $d ) {
+			if ( ! empty( $d['klantnummer'] ) ) {
+				$count[ $d['klantnummer'] ]['domains'] = ( isset( $count[ $d['klantnummer'] ]['domains'] ) ? $count[ $d['klantnummer'] ]['domains'] : 0 ) + 1;
+			}
+		}
+		?>
+		<h2>Klanten</h2>
+		<?php if ( $clients ) : ?>
+			<table class="widefat striped ftws-clients">
+				<thead><tr><th>Nr.</th><th>Klant</th><th>Contactpersoon</th><th>E-mail</th><th>Telefoon</th><th>Sites</th><th>Domeinen</th><th>Notitie</th></tr></thead>
+				<tbody>
+				<?php foreach ( $clients as $c ) : ?>
+					<tr>
+						<td><?php echo esc_html( $c['nr'] ); ?></td>
+						<td><strong><?php echo esc_html( $c['naam'] ); ?></strong></td>
+						<td><?php echo esc_html( $c['contact'] ); ?></td>
+						<td><?php if ( $c['email'] ) : ?><a href="mailto:<?php echo esc_attr( $c['email'] ); ?>"><?php echo esc_html( $c['email'] ); ?></a><?php endif; ?></td>
+						<td><?php if ( $c['tel'] ) : ?><a href="tel:<?php echo esc_attr( preg_replace( '/[^0-9+]/', '', $c['tel'] ) ); ?>"><?php echo esc_html( $c['tel'] ); ?></a><?php endif; ?></td>
+						<td><?php echo isset( $count[ $c['nr'] ]['sites'] ) ? (int) $count[ $c['nr'] ]['sites'] : 0; ?></td>
+						<td><?php echo isset( $count[ $c['nr'] ]['domains'] ) ? (int) $count[ $c['nr'] ]['domains'] : 0; ?></td>
+						<td><?php echo esc_html( $c['notitie'] ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php else : ?>
+			<p>Nog geen klanten ingevuld.</p>
+		<?php endif; ?>
+
+		<h3>Klanten bewerken</h3>
+		<p>Eén klant per regel: <code>klantnummer | naam | contactpersoon | e-mail | telefoon | notitie</code>. Het klantnummer koppelt de klant aan sites en domeinen.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_clients">
+			<textarea name="clients" rows="14" class="large-text code" placeholder="1012 | Garage Roest | Jan Roest | jan@garageroest.nl | 0612345678 | belt liever dan mailt"><?php echo esc_textarea( FTWS_CRM::clients_text() ); ?></textarea>
+			<p><button class="button button-primary">Klanten opslaan</button> <span class="ftws-muted"><?php echo count( $clients ); ?> klanten</span></p>
+		</form>
 		<?php
 	}
 
@@ -476,7 +581,8 @@ class FTWS_Admin {
 		?>
 		<h2>Websites</h2>
 		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | klantnummer | contract</code><br>
-		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.</p>
+		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.<br>
+		Statische site: gebruik als adres de URL van het statusbestand, bijv. <code>https://mkb-online.nu/ftweb-status.php</code> (zie hieronder).</p>
 		<form method="post">
 			<?php wp_nonce_field( 'ftws' ); ?>
 			<input type="hidden" name="ftws_action" value="save_sites">
@@ -501,6 +607,43 @@ class FTWS_Admin {
 			?></textarea>
 			<p><button class="button button-primary">Domeinen opslaan</button> <span class="ftws-muted"><?php echo count( $domains ); ?> domeinen</span></p>
 		</form>
+
+		<h2>Statische site toevoegen</h2>
+		<p>Voor sites zonder WordPress. Vul het domein in, download het statusbestand en zet het via Bestandsbeheer of FTP in de hoofdmap van die site (naast index.html of index.php). Plak daarna de regel bij Websites hierboven. Elke download heeft een eigen sleutel.</p>
+		<?php
+		$skey = FTWS_Util::new_key();
+		$surl = wp_nonce_url( admin_url( 'admin-post.php?action=ftws_static_file&key=' . $skey ), 'ftws_static_file' );
+		?>
+		<p><input type="text" id="ftws-static-domain" class="regular-text" placeholder="mkb-online.nu"></p>
+		<p><input type="text" id="ftws-static-line" class="large-text code" readonly onclick="this.select()" data-key="<?php echo esc_attr( $skey ); ?>" value=""></p>
+		<p><a class="button" href="<?php echo esc_url( $surl ); ?>">Download ftweb-status.php</a> <span class="ftws-muted">Download en regel horen bij elkaar: herlaad de pagina voor een nieuwe sleutel.</span></p>
+
+		<h2>Meldingen</h2>
+		<p>Bij een storing (2 mislukte checks op rij, elke 15 minuten), bij herstel en bij een nieuwe beheerder krijg je direct een melding.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_alerts">
+			<table class="form-table" role="presentation">
+				<tr><th scope="row"><label for="ftws-alert-email">E-mail</label></th>
+					<td><input type="email" id="ftws-alert-email" name="alert_email" class="regular-text" value="<?php echo esc_attr( get_option( FTWS_Alerts::OPT_EMAIL ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"></td></tr>
+				<tr><th scope="row"><label for="ftws-ntfy">Pushmelding (ntfy)</label></th>
+					<td><input type="text" id="ftws-ntfy" name="ntfy_topic" class="regular-text code" value="<?php echo esc_attr( FTWS_Alerts::ntfy_topic() ); ?>" placeholder="<?php echo esc_attr( FTWS_Alerts::suggest_topic() ); ?>">
+					<p class="description">Optioneel. Installeer de gratis app <strong>ntfy</strong> op je telefoon, abonneer je op dit onderwerp en vul het hier in. Gebruik een lastig te raden naam; de voorbeeldnaam is willekeurig gemaakt.</p></td></tr>
+			</table>
+			<p><button class="button button-primary">Meldingen opslaan</button></p>
+		</form>
+		<?php self::button( 'test_alert', 'Testmelding sturen' ); ?>
+		<?php
+		$log = array_slice( FTWS_Alerts::log(), 0, 8 );
+		if ( $log ) :
+			?>
+			<p><strong>Laatste meldingen</strong></p>
+			<ul class="ftws-log">
+				<?php foreach ( $log as $l ) : ?>
+					<li><?php echo esc_html( wp_date( 'j M H:i', $l['time'] ) . ' · ' . $l['title'] . ' · ' . ( $l['via'] ? implode( ' + ', $l['via'] ) : 'niet verstuurd' ) ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
 
 		<h2>Link voor Claude</h2>
 		<p>Alleen-lezen overzicht in platte tekst. Houd deze link geheim; maak een nieuwe sleutel als hij ooit uitlekt.</p>

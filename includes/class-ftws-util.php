@@ -199,7 +199,7 @@ class FTWS_Util {
 	}
 
 	public static function short_error( $msg ) {
-		$msg = preg_replace( '/^cURL error \d+: /', '', (string) $msg );
+		$msg = preg_replace( '/^(cURL error \d+: |\d+\s+)/', '', (string) $msg );
 		return mb_substr( $msg, 0, 160 );
 	}
 }
