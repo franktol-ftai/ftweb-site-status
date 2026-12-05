@@ -18,6 +18,7 @@ jobs:
       - name: Versie controleren
         run: |
           TAG="${{ github.event.release.tag_name }}"
+          case "$TAG" in v[0-9]*) ;; *) echo "Tag moet beginnen met een kleine v, bijvoorbeeld v1.2.3 (nu: $TAG)"; exit 1;; esac
           VERSION="${TAG#v}"
           grep -q "Version:           $VERSION" ftweb-site-status.php || { echo "Plugin-header heeft niet versie $VERSION"; exit 1; }
           grep -q "define( 'FTWS_VERSION', '$VERSION' );" ftweb-site-status.php || { echo "FTWS_VERSION is niet $VERSION"; exit 1; }
