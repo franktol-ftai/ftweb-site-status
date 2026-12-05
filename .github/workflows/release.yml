@@ -1,0 +1,34 @@
+name: Release-zip bouwen
+
+# Bij elke gepubliceerde release: plugin inpakken als ftweb-site-status.zip
+# en aan de release hangen. Alle sites halen hun update daaruit.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versie controleren
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          VERSION="${TAG#v}"
+          grep -q "Version:           $VERSION" ftweb-site-status.php || { echo "Plugin-header heeft niet versie $VERSION"; exit 1; }
+          grep -q "define( 'FTWS_VERSION', '$VERSION' );" ftweb-site-status.php || { echo "FTWS_VERSION is niet $VERSION"; exit 1; }
+
+      - name: Zip bouwen
+        run: |
+          mkdir -p build/ftweb-site-status
+          tar --exclude=.git --exclude=.github --exclude=build --exclude=CLAUDE.md --exclude=README.md -cf - . | tar -xf - -C build/ftweb-site-status
+          cd build && zip -qr ftweb-site-status.zip ftweb-site-status
+
+      - name: Zip aan release hangen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" build/ftweb-site-status.zip --clobber

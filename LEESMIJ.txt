@@ -1,0 +1,23 @@
+FTWeb Site Status 1.0.0
+=======================
+
+HUB (eenmalig, op je beheer-subdomein, bijv. status.ftweb.nl)
+1. Installeer en activeer de plugin.
+2. Instellingen > FTWeb Site Status: vink "Deze site is de centrale hub" aan.
+3. Menu FTWeb Status > Instellingen: vul websites en domeinen in.
+4. Zet de servercron aan (commando staat onder Planning) en
+   define( 'DISABLE_WP_CRON', true ); in wp-config.php.
+5. Kopieer de "Link voor Claude" en geef die aan Claude voor het dagelijkse rapport.
+
+ELKE KLANTSITE
+1. Installeer en activeer de plugin.
+2. Instellingen > FTWeb Site Status: kopieer de regel.
+3. Plak de regel in de hub en vul aan: | hosting | klant | contract
+   Voorbeeld: https://garageroest.nl | sleutel | WNed | Garage Roest | ja
+
+LET OP
+- De plugin is alleen-lezen: hij wijzigt niets op de sites.
+- Blokkeert een beveiligingsplugin of firewall de REST API, dan meldt de hub
+  "HTTP 401/403". Sta dan de route /ftweb-status/v1/report toe.
+- "Laatste login" wordt pas bijgehouden vanaf installatie van de plugin.
+- .nl-domeinen hebben geen openbare vervaldatum (SIDN verlengt automatisch).

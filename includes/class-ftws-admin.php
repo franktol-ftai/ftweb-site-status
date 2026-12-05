@@ -1,0 +1,436 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Activatie, instellingenpagina (elke site) en het dashboard (alleen op de hub).
+ */
+class FTWS_Admin {
+
+	const SETTINGS_SLUG = 'ftweb-site-status';
+	const HUB_SLUG      = 'ftweb-status-hub';
+
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_init', array( __CLASS__, 'handle_post' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( FTWS_FILE ), array( __CLASS__, 'action_links' ) );
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Activatie                                                           */
+	/* ------------------------------------------------------------------ */
+
+	public static function activate() {
+		if ( ! get_option( FTWS_Agent::OPT_KEY ) ) {
+			add_option( FTWS_Agent::OPT_KEY, FTWS_Util::new_key(), '', 'no' );
+		}
+		if ( ! get_option( FTWS_Hub::OPT_KEY ) ) {
+			add_option( FTWS_Hub::OPT_KEY, FTWS_Util::new_key(), '', 'no' );
+		}
+		if ( FTWS_Hub::enabled() ) {
+			self::schedule();
+		}
+	}
+
+	public static function deactivate() {
+		self::unschedule();
+	}
+
+	public static function uninstall() {
+		$opts = array(
+			FTWS_Agent::OPT_KEY,
+			FTWS_Agent::OPT_LAST_LOGIN,
+			FTWS_Hub::OPT_ENABLED,
+			FTWS_Hub::OPT_SITES,
+			FTWS_Hub::OPT_KEY,
+			FTWS_Hub::OPT_DATA,
+			FTWS_Hub::OPT_SEEN,
+			FTWS_Domains::OPT_LIST,
+			FTWS_Domains::OPT_DATA,
+			FTWS_Domains::OPT_RDAP,
+		);
+		foreach ( $opts as $o ) {
+			delete_option( $o );
+		}
+		self::unschedule();
+	}
+
+	private static function next_time( $hhmm ) {
+		$tz   = wp_timezone();
+		$next = new DateTime( 'today ' . $hhmm, $tz );
+		if ( $next->getTimestamp() <= time() ) {
+			$next = new DateTime( 'tomorrow ' . $hhmm, $tz );
+		}
+		return $next->getTimestamp();
+	}
+
+	public static function schedule() {
+		if ( ! wp_next_scheduled( FTWS_Hub::CRON ) ) {
+			wp_schedule_event( self::next_time( '06:00' ), 'daily', FTWS_Hub::CRON );
+		}
+		if ( ! wp_next_scheduled( FTWS_Domains::CRON ) ) {
+			wp_schedule_event( self::next_time( '06:20' ), 'daily', FTWS_Domains::CRON );
+		}
+	}
+
+	public static function unschedule() {
+		foreach ( array( FTWS_Hub::CRON, FTWS_Hub::CRON_ONCE, FTWS_Domains::CRON, FTWS_Domains::CRON_ONCE ) as $h ) {
+			wp_clear_scheduled_hook( $h );
+		}
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Menu en assets                                                      */
+	/* ------------------------------------------------------------------ */
+
+	public static function action_links( $links ) {
+		array_unshift( $links, '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::SETTINGS_SLUG ) ) . '">Instellingen</a>' );
+		return $links;
+	}
+
+	public static function menu() {
+		add_options_page( 'FTWeb Site Status', 'FTWeb Site Status', 'manage_options', self::SETTINGS_SLUG, array( __CLASS__, 'render_settings' ) );
+		if ( FTWS_Hub::enabled() ) {
+			add_menu_page( 'FTWeb Status', 'FTWeb Status', 'manage_options', self::HUB_SLUG, array( __CLASS__, 'render_hub' ), 'dashicons-heart', 2 );
+		}
+	}
+
+	public static function assets( $hook ) {
+		if ( 'toplevel_page_' . self::HUB_SLUG !== $hook ) {
+			return;
+		}
+		wp_enqueue_style( 'ftws-hub', FTWS_URL . 'assets/hub.css', array(), FTWS_VERSION );
+		wp_enqueue_script( 'ftws-hub', FTWS_URL . 'assets/hub.js', array(), FTWS_VERSION, true );
+
+		$sites   = get_option( FTWS_Hub::OPT_DATA );
+		$domains = FTWS_Domains::data();
+		$payload = array(
+			'sites'        => $sites ? FTWS_Hub::dashboard_rows( $sites ) : array(),
+			'sitesTime'    => ! empty( $sites['generated_at'] ) ? wp_date( 'j M Y H:i', $sites['generated_at'] ) : '',
+			'domains'      => $domains ? array_values( self::domain_rows( $domains ) ) : array(),
+			'domainsTime'  => ! empty( $domains['generated_at'] ) ? wp_date( 'j M Y H:i', $domains['generated_at'] ) : '',
+		);
+		wp_add_inline_script( 'ftws-hub', 'window.FTWS_DATA = ' . wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	}
+
+	private static function domain_rows( $data ) {
+		$rows = array();
+		foreach ( $data['items'] as $it ) {
+			$rows[] = array(
+				'domain'   => $it['domain'],
+				'klant'    => $it['klant'],
+				'level'    => $it['level'],
+				'is_site'  => $it['is_site'],
+				'hosting'  => $it['hosting'],
+				'a'        => $it['a'],
+				'www'      => $it['www'],
+				'dns'      => $it['dns'],
+				'ns'       => $it['ns'],
+				'mail'     => $it['mail'],
+				'mx'       => $it['mx'],
+				'spf'      => $it['spf'] ? 'ja' : 'nee',
+				'spf_raw'  => $it['spf'],
+				'dmarc'    => $it['dmarc'] ? $it['dmarc'] : 'geen',
+				'http'     => $it['http'],
+				'redirect' => FTWS_Domains::redirect_target( $it ),
+				'ssl_days' => isset( $it['ssl']['days_left'] ) ? $it['ssl']['days_left'] : null,
+				'expires'  => isset( $it['expires']['days'] ) ? $it['expires']['days'] : ( isset( $it['expires']['status'] ) ? $it['expires']['status'] : '' ),
+				'flags'    => $it['flags'],
+			);
+		}
+		$order = array(
+			'red'    => 0,
+			'orange' => 1,
+			'green'  => 2,
+		);
+		usort(
+			$rows,
+			function ( $a, $b ) use ( $order ) {
+				$d = $order[ $a['level'] ] - $order[ $b['level'] ];
+				return 0 !== $d ? $d : strcmp( $a['domain'], $b['domain'] );
+			}
+		);
+		return $rows;
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Formulieren                                                         */
+	/* ------------------------------------------------------------------ */
+
+	public static function handle_post() {
+		if ( empty( $_POST['ftws_action'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		check_admin_referer( 'ftws' );
+		$action = sanitize_key( wp_unslash( $_POST['ftws_action'] ) );
+		$page   = self::SETTINGS_SLUG;
+		$tab    = '';
+		$msg    = '';
+
+		switch ( $action ) {
+			case 'new_site_key':
+				update_option( FTWS_Agent::OPT_KEY, FTWS_Util::new_key(), false );
+				$msg = 'site_key';
+				break;
+
+			case 'toggle_hub':
+				$on = ! empty( $_POST['hub_enabled'] );
+				update_option( FTWS_Hub::OPT_ENABLED, $on ? 1 : 0 );
+				if ( $on ) {
+					self::schedule();
+					$page = self::HUB_SLUG;
+					$tab  = 'instellingen';
+				} else {
+					self::unschedule();
+				}
+				$msg = 'saved';
+				break;
+
+			case 'save_sites':
+				update_option( FTWS_Hub::OPT_SITES, self::parse_sites( isset( $_POST['sites'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sites'] ) ) : '' ), false );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
+			case 'save_domains':
+				update_option( FTWS_Domains::OPT_LIST, self::parse_domains( isset( $_POST['domains'] ) ? sanitize_textarea_field( wp_unslash( $_POST['domains'] ) ) : '' ), false );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
+			case 'refresh_sites':
+				FTWS_Hub::refresh();
+				$page = self::HUB_SLUG;
+				$tab  = 'websites';
+				$msg  = 'refreshed';
+				break;
+
+			case 'refresh_domains':
+				FTWS_Domains::refresh();
+				$page = self::HUB_SLUG;
+				$tab  = 'domeinen';
+				$msg  = 'refreshed';
+				break;
+
+			case 'new_hub_key':
+				update_option( FTWS_Hub::OPT_KEY, FTWS_Util::new_key(), false );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'hub_key';
+				break;
+		}
+
+		$args = array(
+			'page'     => $page,
+			'ftws_msg' => $msg,
+		);
+		if ( $tab ) {
+			$args['tab'] = $tab;
+		}
+		$base = self::HUB_SLUG === $page ? admin_url( 'admin.php' ) : admin_url( 'options-general.php' );
+		wp_safe_redirect( add_query_arg( $args, $base ) );
+		exit;
+	}
+
+	/** Regel: https://site.nl | sleutel | hosting | klant | contract */
+	private static function parse_sites( $raw ) {
+		$out = array();
+		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line || 0 === strpos( $line, '#' ) ) {
+				continue;
+			}
+			$p = array_map( 'trim', explode( '|', $line ) );
+			if ( count( $p ) < 2 || '' === $p[1] ) {
+				continue;
+			}
+			$url = esc_url_raw( false === strpos( $p[0], '://' ) ? 'https://' . $p[0] : $p[0], array( 'https', 'http' ) );
+			if ( ! $url ) {
+				continue;
+			}
+			$contract = isset( $p[4] ) ? strtolower( $p[4] ) : '';
+			$out[]    = array(
+				'url'      => untrailingslashit( $url ),
+				'key'      => sanitize_text_field( $p[1] ),
+				'hosting'  => isset( $p[2] ) ? sanitize_text_field( $p[2] ) : '',
+				'klant'    => isset( $p[3] ) ? sanitize_text_field( $p[3] ) : '',
+				'contract' => in_array( $contract, array( 'ja', 'nee' ), true ) ? $contract : '',
+			);
+		}
+		return $out;
+	}
+
+	/** Regel: domein.nl | klant */
+	private static function parse_domains( $raw ) {
+		$out = array();
+		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line || 0 === strpos( $line, '#' ) ) {
+				continue;
+			}
+			$p = array_map( 'trim', explode( '|', $line ) );
+			$d = FTWS_Util::bare_host( $p[0] );
+			if ( ! preg_match( '/^[a-z0-9.-]+\.[a-z]{2,}$/', $d ) ) {
+				continue;
+			}
+			$out[ $d ] = array(
+				'domain' => $d,
+				'klant'  => isset( $p[1] ) ? sanitize_text_field( $p[1] ) : '',
+			);
+		}
+		return array_values( $out );
+	}
+
+	private static function button( $action, $label, $class = 'button' ) {
+		echo '<form method="post" class="ftws-inline">';
+		wp_nonce_field( 'ftws' );
+		echo '<input type="hidden" name="ftws_action" value="' . esc_attr( $action ) . '"><button class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></form>';
+	}
+
+	private static function notice() {
+		$msgs = array(
+			'site_key'  => 'Nieuwe sitesleutel aangemaakt. Werk de regel in de hub bij.',
+			'hub_key'   => 'Nieuwe hub-sleutel aangemaakt. Geef Claude de nieuwe link.',
+			'saved'     => 'Opgeslagen.',
+			'refreshed' => 'Ververst.',
+		);
+		$m = isset( $_GET['ftws_msg'] ) ? sanitize_key( wp_unslash( $_GET['ftws_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $msgs[ $m ] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $msgs[ $m ] ) . '</p></div>';
+		}
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Instellingen (elke site)                                            */
+	/* ------------------------------------------------------------------ */
+
+	public static function render_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		?>
+		<div class="wrap">
+			<h1>FTWeb Site Status</h1>
+			<?php self::notice(); ?>
+			<p>Deze plugin geeft alleen informatie aan de hub en kan op deze site niets wijzigen.</p>
+
+			<h2>Regel voor de hub</h2>
+			<p>Plak deze regel in de hub bij <em>Websites</em>. Vul daarachter eventueel hosting, klant en contract aan.</p>
+			<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( home_url() . ' | ' . get_option( FTWS_Agent::OPT_KEY ) . ' |  |  | ' ); ?>"></p>
+			<?php self::button( 'new_site_key', 'Nieuwe sleutel maken' ); ?>
+
+			<hr>
+			<h2>Hub</h2>
+			<form method="post">
+				<?php wp_nonce_field( 'ftws' ); ?>
+				<input type="hidden" name="ftws_action" value="toggle_hub">
+				<p><label><input type="checkbox" name="hub_enabled" value="1" <?php checked( FTWS_Hub::enabled() ); ?>> Deze site is de centrale hub (alleen aanzetten op je beheer-subdomein)</label></p>
+				<p><button class="button">Opslaan</button></p>
+			</form>
+			<?php if ( FTWS_Hub::enabled() ) : ?>
+				<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::HUB_SLUG ) ); ?>">Naar het dashboard</a></p>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Hub-dashboard                                                       */
+	/* ------------------------------------------------------------------ */
+
+	public static function render_hub() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification
+		$tabs = array(
+			'websites'     => 'Websites',
+			'domeinen'     => 'Domeinen',
+			'instellingen' => 'Instellingen',
+		);
+		?>
+		<div class="wrap ftws">
+			<h1>FTWeb Status</h1>
+			<?php self::notice(); ?>
+			<nav class="nav-tab-wrapper">
+				<?php foreach ( $tabs as $k => $label ) : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::HUB_SLUG . '&tab=' . $k ) ); ?>" class="nav-tab <?php echo $tab === $k ? 'nav-tab-active' : ''; ?>"><?php echo esc_html( $label ); ?></a>
+				<?php endforeach; ?>
+			</nav>
+
+			<?php if ( 'websites' === $tab ) : ?>
+				<div class="ftws-bar">
+					<span id="ftws-sites-time" class="ftws-muted"></span>
+					<?php self::button( 'refresh_sites', 'Websites nu controleren', 'button button-primary' ); ?>
+				</div>
+				<div id="ftws-sites" data-view="sites"></div>
+			<?php elseif ( 'domeinen' === $tab ) : ?>
+				<div class="ftws-bar">
+					<span id="ftws-domains-time" class="ftws-muted"></span>
+					<?php self::button( 'refresh_domains', 'Domeinen nu controleren', 'button button-primary' ); ?>
+				</div>
+				<div id="ftws-domains" data-view="domains"></div>
+			<?php else : ?>
+				<?php self::render_hub_settings(); ?>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	private static function render_hub_settings() {
+		$sites   = FTWS_Hub::sites_config();
+		$domains = FTWS_Domains::config();
+		$hub_url = add_query_arg(
+			array(
+				'rest_route' => '/' . FTWS_NS . '/hub',
+				'key'        => get_option( FTWS_Hub::OPT_KEY ),
+			),
+			trailingslashit( home_url() )
+		);
+		$next_s  = wp_next_scheduled( FTWS_Hub::CRON );
+		$next_d  = wp_next_scheduled( FTWS_Domains::CRON );
+		?>
+		<h2>Websites</h2>
+		<p>Eén site per regel: <code>https://site.nl | sleutel | hosting | klant | contract</code><br>
+		Hosting: <?php echo wp_kses( '<code>' . implode( '</code>, <code>', array_map( 'esc_html', FTWS_Hub::HOSTING_OPTIONS ) ) . '</code>', array( 'code' => array() ) ); ?> (leeg = automatisch herkennen). Contract: <code>ja</code> of <code>nee</code>. Regels met <code>#</code> worden overgeslagen.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_sites">
+			<textarea name="sites" rows="14" class="large-text code" placeholder="https://garageroest.nl | abc123... | WNed | Garage Roest | ja"><?php
+			foreach ( $sites as $s ) {
+				echo esc_textarea( $s['url'] . ' | ' . $s['key'] . ' | ' . $s['hosting'] . ' | ' . $s['klant'] . ' | ' . $s['contract'] ) . "\n";
+			}
+			?></textarea>
+			<p><button class="button button-primary">Websites opslaan</button> <span class="ftws-muted"><?php echo count( $sites ); ?> sites</span></p>
+		</form>
+
+		<h2>Domeinen</h2>
+		<p>Eén domein per regel, eventueel met klant: <code>domein.nl | klant</code>. De domeinen van je websites worden automatisch meegenomen.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_domains">
+			<textarea name="domains" rows="14" class="large-text code" placeholder="voorbeeld.nl | Klantnaam"><?php
+			foreach ( $domains as $d ) {
+				echo esc_textarea( $d['domain'] . ( $d['klant'] ? ' | ' . $d['klant'] : '' ) ) . "\n";
+			}
+			?></textarea>
+			<p><button class="button button-primary">Domeinen opslaan</button> <span class="ftws-muted"><?php echo count( $domains ); ?> domeinen</span></p>
+		</form>
+
+		<h2>Link voor Claude</h2>
+		<p>Alleen-lezen overzicht in platte tekst. Houd deze link geheim; maak een nieuwe sleutel als hij ooit uitlekt.</p>
+		<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( $hub_url ); ?>"></p>
+		<?php self::button( 'new_hub_key', 'Nieuwe hub-sleutel' ); ?>
+
+		<h2>Planning</h2>
+		<p>Websites: <?php echo $next_s ? esc_html( wp_date( 'j M Y H:i', $next_s ) ) : 'niet gepland'; ?> &nbsp;|&nbsp; Domeinen: <?php echo $next_d ? esc_html( wp_date( 'j M Y H:i', $next_d ) ) : 'niet gepland'; ?> (daarna dagelijks)</p>
+		<p>Zodat dit ook draait zonder bezoekers: zet in SiteGround Site Tools &gt; Devs &gt; Cron Jobs een taak <strong>elke 15 minuten</strong> met dit commando:</p>
+		<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( 'php ' . ABSPATH . 'wp-cron.php >/dev/null 2>&1' ); ?>"></p>
+		<p class="ftws-muted">En voeg in wp-config.php toe: <code>define( 'DISABLE_WP_CRON', true );</code></p>
+		<?php
+	}
+}

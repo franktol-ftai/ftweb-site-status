@@ -1,0 +1,570 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Hub: verzamelt de rapporten van alle sites, beoordeelt ze en levert het overzicht.
+ */
+class FTWS_Hub {
+
+	const OPT_ENABLED = 'ftweb_status_hub_enabled';
+	const OPT_SITES   = 'ftweb_status_hub_sites';
+	const OPT_KEY     = 'ftweb_status_hub_key';
+	const OPT_DATA    = 'ftweb_status_hub_data';
+	const OPT_SEEN    = 'ftweb_status_hub_seen';
+	const CRON        = 'ftweb_status_hub_refresh';
+	const CRON_ONCE   = 'ftweb_status_hub_refresh_once';
+
+	// Drempels (december 2026: PHP 8.1 is EOL, 8.2 krijgt eind 2026 de laatste beveiligingsupdate).
+	const PHP_RED_BELOW         = '8.2';
+	const PHP_ORANGE_BELOW      = '8.3';
+	const SSL_RED_DAYS          = 7;
+	const SSL_ORANGE_DAYS       = 21;
+	const AUTO_STUCK_DAYS       = 3;
+	const CORE_PENDING_RED_DAYS = 7;
+	const STALE_HOURS           = 20;
+	const DORMANT_DAYS          = 365;
+	const CRON_LATE_MIN         = 360;
+
+	const HOSTING_OPTIONS = array( 'SG Cloud', 'SG GoGeek', 'WNed', 'Kinsta' );
+
+	public static function init() {
+		add_action( self::CRON, array( __CLASS__, 'refresh' ) );
+		add_action( self::CRON_ONCE, array( __CLASS__, 'refresh' ) );
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+	}
+
+	public static function enabled() {
+		return (bool) get_option( self::OPT_ENABLED );
+	}
+
+	public static function sites_config() {
+		$s = get_option( self::OPT_SITES, array() );
+		return is_array( $s ) ? $s : array();
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* REST: overzicht voor Claude                                         */
+	/* ------------------------------------------------------------------ */
+
+	public static function routes() {
+		register_rest_route(
+			FTWS_NS,
+			'/hub',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'rest_hub' ),
+				'permission_callback' => array( __CLASS__, 'check_key' ),
+			)
+		);
+	}
+
+	public static function check_key( WP_REST_Request $request ) {
+		if ( ! self::enabled() ) {
+			return false;
+		}
+		$given = (string) $request->get_header( 'x-ftweb-key' );
+		if ( '' === $given ) {
+			$given = (string) $request->get_param( 'key' );
+		}
+		$expected = (string) get_option( self::OPT_KEY );
+		return '' !== $given && '' !== $expected && hash_equals( $expected, $given );
+	}
+
+	public static function rest_hub( WP_REST_Request $request ) {
+		$data = get_option( self::OPT_DATA );
+		if ( empty( $data['sites'] ) ) {
+			self::refresh();
+			$data = get_option( self::OPT_DATA );
+		} elseif ( self::is_stale( $data ) ) {
+			self::schedule_background();
+		}
+		$domains = FTWS_Domains::data();
+		if ( $domains && self::is_stale( $domains ) ) {
+			FTWS_Domains::schedule_background();
+		}
+
+		if ( 'json' === $request->get_param( 'format' ) ) {
+			$response = new WP_REST_Response(
+				array(
+					'sites'   => $data,
+					'domains' => $domains,
+				),
+				200
+			);
+			$response->header( 'Cache-Control', 'no-store, max-age=0' );
+			$response->header( 'X-Robots-Tag', 'noindex, nofollow' );
+			return $response;
+		}
+
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		echo self::render_text( $data ) . "\n" . FTWS_Domains::render_text( $domains ); // phpcs:ignore WordPress.Security.EscapeOutput -- platte tekst.
+		exit;
+	}
+
+	public static function is_stale( $data ) {
+		return empty( $data['generated_at'] ) || ( time() - (int) $data['generated_at'] ) > self::STALE_HOURS * HOUR_IN_SECONDS;
+	}
+
+	public static function schedule_background() {
+		if ( ! wp_next_scheduled( self::CRON_ONCE ) ) {
+			wp_schedule_single_event( time(), self::CRON_ONCE );
+			spawn_cron();
+		}
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Verversen                                                           */
+	/* ------------------------------------------------------------------ */
+
+	public static function refresh() {
+		if ( ! self::enabled() ) {
+			return;
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 900 ); // phpcs:ignore
+		}
+
+		$home     = home_url();
+		$home_key = FTWS_Util::site_id( $home );
+		$results  = array();
+
+		// De hub zelf.
+		$results[ $home ] = array(
+			'url'    => $home,
+			'cfg'    => array(
+				'hosting'  => '',
+				'klant'    => 'FT Webdiensten (hub)',
+				'contract' => '',
+			),
+			'ok'     => true,
+			'self'   => true,
+			'ssl'    => FTWS_Util::ssl_info( wp_parse_url( $home, PHP_URL_HOST ) ),
+			'report' => FTWS_Agent::build_report(),
+		);
+
+		$todo = array();
+		foreach ( self::sites_config() as $site ) {
+			if ( FTWS_Util::site_id( $site['url'] ) !== $home_key ) {
+				$todo[] = $site;
+			}
+		}
+
+		foreach ( array_chunk( $todo, 10 ) as $batch ) {
+			$reqs = array();
+			foreach ( $batch as $i => $site ) {
+				$reqs[ $i ] = array(
+					'url'     => add_query_arg(
+						array(
+							'rest_route' => '/' . FTWS_NS . '/report',
+							'nc'         => time(),
+						),
+						trailingslashit( $site['url'] )
+					),
+					'headers' => array(
+						'X-FTWeb-Key'   => $site['key'],
+						'Cache-Control' => 'no-cache',
+					),
+				);
+			}
+			$responses = FTWS_Util::multi_get( $reqs, 30, false );
+			foreach ( $batch as $i => $site ) {
+				$results[ $site['url'] ] = self::parse( $site, $responses[ $i ] );
+			}
+		}
+
+		$seen_old = get_option( self::OPT_SEEN, array() );
+		$seen_old = is_array( $seen_old ) ? $seen_old : array();
+		$seen_new = array();
+		foreach ( $results as $url => $r ) {
+			$results[ $url ] = self::evaluate( $url, $r, $seen_old, $seen_new );
+		}
+		self::compare_own_plugins( $results );
+
+		update_option( self::OPT_SEEN, $seen_new, false );
+		update_option(
+			self::OPT_DATA,
+			array(
+				'generated_at' => time(),
+				'sites'        => $results,
+			),
+			false
+		);
+	}
+
+	private static function parse( $site, $res ) {
+		$out = array(
+			'url' => $site['url'],
+			'cfg' => array(
+				'hosting'  => isset( $site['hosting'] ) ? $site['hosting'] : '',
+				'klant'    => isset( $site['klant'] ) ? $site['klant'] : '',
+				'contract' => isset( $site['contract'] ) ? $site['contract'] : '',
+			),
+			'ok'  => false,
+			'ssl' => FTWS_Util::ssl_info( wp_parse_url( $site['url'], PHP_URL_HOST ) ),
+		);
+
+		if ( $res['error'] ) {
+			$out['error'] = $res['error'];
+			return $out;
+		}
+		$code = $res['code'];
+		$body = json_decode( $res['body'], true );
+
+		if ( 200 !== $code || ! is_array( $body ) || empty( $body['wp_version'] ) ) {
+			$msg = 'HTTP ' . $code;
+			if ( 401 === $code || 403 === $code ) {
+				$msg .= ' (sleutel klopt niet, of een firewall blokkeert de hub)';
+			} elseif ( 404 === $code ) {
+				$msg .= ' (plugin niet actief of REST API uitgeschakeld)';
+			} elseif ( 200 === $code ) {
+				$msg .= ' maar geen geldig rapport (cache of beveiligingsplugin?)';
+			} elseif ( is_array( $body ) && ! empty( $body['message'] ) ) {
+				$msg .= ': ' . wp_strip_all_tags( $body['message'] );
+			}
+			$out['error'] = $msg;
+			return $out;
+		}
+
+		$out['ok']     = true;
+		$out['report'] = $body;
+		return $out;
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Beoordelen                                                          */
+	/* ------------------------------------------------------------------ */
+
+	private static function evaluate( $url, $r, $seen_old, &$seen_new ) {
+		$flags = array();
+		$auto  = 0;
+		$now   = time();
+		$add   = function ( $level, $text, $cat ) use ( &$flags ) {
+			$flags[] = array(
+				'level' => $level,
+				'text'  => $text,
+				'cat'   => $cat,
+			);
+		};
+		$age   = function ( $key ) use ( $url, $seen_old, &$seen_new, $now ) {
+			$first                    = isset( $seen_old[ $url ][ $key ] ) ? (int) $seen_old[ $url ][ $key ] : $now;
+			$seen_new[ $url ][ $key ] = $first;
+			return (int) floor( ( $now - $first ) / DAY_IN_SECONDS );
+		};
+
+		// SSL.
+		$ssl = $r['ssl'];
+		if ( ! empty( $ssl['error'] ) ) {
+			$add( 'red', 'SSL-controle mislukt: ' . $ssl['error'], 'ssl' );
+		} else {
+			if ( empty( $ssl['name_match'] ) ) {
+				$add( 'red', 'SSL-certificaat hoort niet bij dit domein', 'ssl' );
+			}
+			if ( $ssl['days_left'] < self::SSL_RED_DAYS ) {
+				$add( 'red', 'SSL-certificaat verloopt over ' . $ssl['days_left'] . ' dagen', 'ssl' );
+			} elseif ( $ssl['days_left'] < self::SSL_ORANGE_DAYS ) {
+				$add( 'orange', 'SSL-certificaat verloopt over ' . $ssl['days_left'] . ' dagen', 'ssl' );
+			}
+		}
+
+		$r['hosting'] = $r['cfg']['hosting'] ? $r['cfg']['hosting'] : '';
+
+		if ( empty( $r['ok'] ) ) {
+			$add( 'red', 'Rapport niet opgehaald: ' . ( isset( $r['error'] ) ? $r['error'] : 'onbekende fout' ), 'bereik' );
+		} else {
+			$rep = $r['report'];
+			if ( ! $r['hosting'] && ! empty( $rep['hosting_guess'] ) ) {
+				$r['hosting'] = $rep['hosting_guess'];
+			}
+
+			if ( version_compare( FTWS_VERSION, (string) $rep['plugin_version'], '>' ) ) {
+				$add( 'info', 'FTWeb Site Status ' . $rep['plugin_version'] . ' is verouderd (hub: ' . FTWS_VERSION . ')', 'eigen' );
+			}
+
+			// PHP.
+			if ( version_compare( $rep['php_version'], self::PHP_RED_BELOW, '<' ) ) {
+				$add( 'red', 'PHP ' . $rep['php_version'] . ' krijgt geen beveiligingsupdates meer', 'php' );
+			} elseif ( version_compare( $rep['php_version'], self::PHP_ORANGE_BELOW, '<' ) ) {
+				$add( 'orange', 'PHP ' . $rep['php_version'] . ' is (bijna) einde ondersteuning, plan een upgrade', 'php' );
+			}
+
+			// WordPress zelf.
+			if ( ! empty( $rep['core_update'] ) ) {
+				$days = $age( 'core:' . $rep['core_update'] );
+				$add( $days >= self::CORE_PENDING_RED_DAYS ? 'red' : 'orange', 'WordPress ' . $rep['wp_version'] . ' -> ' . $rep['core_update'] . ( $days > 0 ? ' (staat al ' . $days . ' dagen open)' : '' ), 'updates' );
+			}
+
+			// Plugins en thema's.
+			$nolicense = array();
+			foreach ( array( 'plugin' => 'plugins', 'theme' => 'themes' ) as $type => $key ) {
+				foreach ( (array) $rep[ $key ] as $it ) {
+					$check_license = 'theme' === $type ? ( $it['active'] && 'child' !== $it['role'] ) : ( $it['active'] && empty( $it['own'] ) && empty( $it['mu'] ) );
+					if ( ! $it['known'] && $check_license ) {
+						$nolicense[] = $it['name'];
+					}
+					if ( empty( $it['update'] ) ) {
+						continue;
+					}
+					$days  = $age( $type . ':' . $it['slug'] . ':' . $it['update'] );
+					$big   = FTWS_Util::major( $it['version'] ) !== FTWS_Util::major( $it['update'] );
+					$label = ( 'theme' === $type ? 'Thema ' : '' ) . $it['name'] . ' ' . $it['version'] . ' -> ' . $it['update'] . ( $it['active'] ? '' : ' (inactief)' );
+
+					if ( $it['auto_update'] && $days >= self::AUTO_STUCK_DAYS ) {
+						$add( 'red', 'Automatische update lijkt vast te lopen: ' . $label . ', al ' . $days . ' dagen', 'updates' );
+					} elseif ( ! $it['auto_update'] ) {
+						$add( 'orange', 'Handmatige update nodig: ' . $label . ( $big ? ' [grote versiesprong]' : '' ), 'updates' );
+					} elseif ( $big ) {
+						$add( 'orange', 'Grote versiesprong komt automatisch, site daarna even nakijken: ' . $label, 'updates' );
+					} else {
+						$auto++;
+					}
+				}
+			}
+			if ( $nolicense ) {
+				$add( 'info', 'Geen update-informatie (licentie verlopen of handmatige plugin?): ' . implode( ', ', array_unique( $nolicense ) ), 'licentie' );
+			}
+
+			// Zichtbaarheid en debug.
+			if ( 0 === (int) $rep['blog_public'] ) {
+				$add( 'production' === $rep['environment'] ? 'orange' : 'info', 'Zoekmachines worden geblokkeerd (Instellingen > Lezen)', 'seo' );
+			}
+			if ( ! empty( $rep['debug_display'] ) ) {
+				$add( 'orange', 'WP_DEBUG staat aan en toont fouten aan bezoekers', 'techniek' );
+			}
+
+			// Beveiliging.
+			$sec = $rep['security'];
+			if ( ! empty( $sec['admin_user'] ) ) {
+				$add( 'orange', 'Er bestaat een gebruiker met de naam "admin"', 'beveiliging' );
+			}
+			if ( ! empty( $sec['users_can_register'] ) ) {
+				$add( 'orange', 'Iedereen kan zich registreren (Instellingen > Algemeen)', 'beveiliging' );
+			}
+			if ( $sec['admin_count'] > 3 ) {
+				$add( 'info', $sec['admin_count'] . ' beheerders, nog allemaal nodig?', 'beveiliging' );
+			}
+			if ( ! empty( $sec['file_edit'] ) ) {
+				$add( 'info', 'Bestandseditor in WordPress staat aan (DISALLOW_FILE_EDIT)', 'beveiliging' );
+			}
+			if ( ! empty( $sec['xmlrpc'] ) ) {
+				$add( 'info', 'XML-RPC staat aan volgens WordPress', 'beveiliging' );
+			}
+
+			// Mail.
+			if ( $rep['mail']['forms'] && ! $rep['mail']['smtp'] ) {
+				$add( 'info', 'Formulieren (' . implode( ', ', $rep['mail']['forms'] ) . ') zonder SMTP-plugin, mail gaat via PHP mail()', 'mail' );
+			}
+
+			// Activiteit.
+			$last = $rep['activity']['last_content'];
+			if ( $last && ( $now - $last ) > self::DORMANT_DAYS * DAY_IN_SECONDS ) {
+				$add( 'info', 'Slapende site: inhoud al ' . (int) floor( ( $now - $last ) / DAY_IN_SECONDS ) . ' dagen niet gewijzigd', 'activiteit' );
+			}
+
+			// Techniek.
+			$tech = $rep['tech'];
+			if ( $tech['cron_overdue_min'] > self::CRON_LATE_MIN ) {
+				$add( 'orange', 'WP-cron loopt ' . round( $tech['cron_overdue_min'] / 60 ) . ' uur achter' . ( $tech['cron_disabled'] ? ' (WP-cron uit, servercron werkt niet?)' : '' ), 'techniek' );
+			}
+
+			$inactive = array();
+			foreach ( (array) $rep['plugins'] as $it ) {
+				if ( ! $it['active'] ) {
+					$inactive[] = $it['name'];
+				}
+			}
+			if ( $inactive ) {
+				$add( 'info', count( $inactive ) . ' inactieve plugin(s), overweeg te verwijderen: ' . implode( ', ', $inactive ), 'plugins' );
+			}
+		}
+
+		$r['flags']        = $flags;
+		$r['auto_pending'] = $auto;
+		$r['level']        = self::level_of( $flags );
+		if ( ! $r['hosting'] ) {
+			$r['hosting'] = 'Onbekend';
+		}
+		return $r;
+	}
+
+	public static function level_of( $flags ) {
+		$level = 'green';
+		foreach ( $flags as $f ) {
+			if ( 'red' === $f['level'] ) {
+				return 'red';
+			}
+			if ( 'orange' === $f['level'] ) {
+				$level = 'orange';
+			}
+		}
+		return $level;
+	}
+
+	/** Vergelijkt je eigen FTWeb-plugins over alle sites en meldt waar een oudere versie draait. */
+	private static function compare_own_plugins( &$results ) {
+		$newest = array();
+		foreach ( $results as $r ) {
+			if ( empty( $r['ok'] ) ) {
+				continue;
+			}
+			foreach ( $r['report']['plugins'] as $p ) {
+				if ( ! empty( $p['own'] ) && ( ! isset( $newest[ $p['slug'] ] ) || version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '>' ) ) ) {
+					$newest[ $p['slug'] ] = array(
+						'version' => $p['version'],
+						'name'    => $p['name'],
+					);
+				}
+			}
+		}
+		foreach ( $results as $url => $r ) {
+			if ( empty( $r['ok'] ) ) {
+				continue;
+			}
+			foreach ( $r['report']['plugins'] as $p ) {
+				if ( ! empty( $p['own'] ) && version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '<' ) ) {
+					$results[ $url ]['flags'][] = array(
+						'level' => 'orange',
+						'text'  => 'Eigen plugin verouderd: ' . $p['name'] . ' ' . $p['version'] . ' (nieuwste in gebruik: ' . $newest[ $p['slug'] ]['version'] . ')',
+						'cat'   => 'eigen',
+					);
+				}
+			}
+			$results[ $url ]['level'] = self::level_of( $results[ $url ]['flags'] );
+		}
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Weergave                                                            */
+	/* ------------------------------------------------------------------ */
+
+	public static function sorted( $data ) {
+		$sites = isset( $data['sites'] ) && is_array( $data['sites'] ) ? $data['sites'] : array();
+		$order = array(
+			'red'    => 0,
+			'orange' => 1,
+			'green'  => 2,
+		);
+		uasort(
+			$sites,
+			function ( $a, $b ) use ( $order ) {
+				$d = $order[ $a['level'] ] - $order[ $b['level'] ];
+				return 0 !== $d ? $d : strcmp( FTWS_Util::bare_host( $a['url'] ), FTWS_Util::bare_host( $b['url'] ) );
+			}
+		);
+		return $sites;
+	}
+
+	public static function builder_label( $r ) {
+		if ( empty( $r['ok'] ) || empty( $r['report']['builders'] ) ) {
+			return '-';
+		}
+		return implode( ' + ', wp_list_pluck( $r['report']['builders'], 'label' ) );
+	}
+
+	public static function render_text( $data ) {
+		if ( empty( $data['sites'] ) ) {
+			return "WEBSITES\nNog geen gegevens.\n";
+		}
+		$sites  = self::sorted( $data );
+		$cnt    = array(
+			'red'    => 0,
+			'orange' => 0,
+			'green'  => 0,
+		);
+		$labels = self::text_labels();
+		foreach ( $sites as $s ) {
+			$cnt[ $s['level'] ]++;
+		}
+
+		$o   = array();
+		$o[] = 'FTWEB ONDERHOUDSOVERZICHT';
+		$o[] = 'Websites gecontroleerd: ' . wp_date( 'Y-m-d H:i', $data['generated_at'] ) . ' (' . wp_timezone_string() . ')';
+		$o[] = 'Sites: ' . count( $sites ) . ' | Rood: ' . $cnt['red'] . ' | Oranje: ' . $cnt['orange'] . ' | Groen: ' . $cnt['green'];
+		$o[] = '';
+		$o[] = 'WEBSITES';
+
+		foreach ( $sites as $s ) {
+			$meta = array( 'hosting: ' . $s['hosting'] );
+			if ( $s['cfg']['klant'] ) {
+				$meta[] = 'klant: ' . $s['cfg']['klant'];
+			}
+			if ( $s['cfg']['contract'] ) {
+				$meta[] = 'contract: ' . $s['cfg']['contract'];
+			}
+			$o[] = '[' . $labels[ $s['level'] ] . '] ' . FTWS_Util::bare_host( $s['url'] ) . ' | ' . implode( ' | ', $meta );
+			if ( ! empty( $s['ok'] ) ) {
+				$rep = $s['report'];
+				$o[] = '  WP ' . $rep['wp_version'] . ' | PHP ' . $rep['php_version'] . ' | builder: ' . self::builder_label( $s ) . ( $rep['woocommerce'] ? ' | WooCommerce ' . $rep['woocommerce'] : '' ) . ' | SSL ' . ( isset( $s['ssl']['days_left'] ) ? $s['ssl']['days_left'] . ' d' : '?' );
+			}
+			foreach ( $s['flags'] as $f ) {
+				$o[] = '  - ' . $labels[ $f['level'] ] . ': ' . $f['text'];
+			}
+			if ( $s['auto_pending'] ) {
+				$o[] = '  - ROUTINE: ' . $s['auto_pending'] . ' kleine update(s) wachten op automatische installatie';
+			}
+			if ( ! empty( $s['ok'] ) ) {
+				$pl = array();
+				foreach ( $s['report']['plugins'] as $p ) {
+					if ( empty( $p['mu'] ) ) {
+						$pl[] = $p['slug'] . ' ' . $p['version'] . ( $p['active'] ? '' : ' (inactief)' );
+					}
+				}
+				$o[] = '  Plugins: ' . implode( '; ', $pl );
+				$tl  = array();
+				foreach ( $s['report']['themes'] as $t ) {
+					$tl[] = $t['slug'] . ' ' . $t['version'] . ( $t['role'] ? ' (' . $t['role'] . ')' : '' );
+				}
+				$o[] = "  Thema's: " . implode( '; ', $tl );
+			}
+			$o[] = '';
+		}
+		return implode( "\n", $o ) . "\n";
+	}
+
+	public static function text_labels() {
+		return array(
+			'red'    => 'ROOD',
+			'orange' => 'ORANJE',
+			'green'  => 'GROEN',
+			'info'   => 'INFO',
+		);
+	}
+
+	/** Compacte data voor het dashboard (JavaScript). */
+	public static function dashboard_rows( $data ) {
+		$rows = array();
+		foreach ( self::sorted( $data ) as $s ) {
+			$rep    = ! empty( $s['ok'] ) ? $s['report'] : null;
+			$rows[] = array(
+				'url'        => $s['url'],
+				'host'       => FTWS_Util::bare_host( $s['url'] ),
+				'level'      => $s['level'],
+				'klant'      => $s['cfg']['klant'],
+				'contract'   => $s['cfg']['contract'],
+				'hosting'    => $s['hosting'],
+				'builders'   => $rep ? wp_list_pluck( $rep['builders'], 'label' ) : array(),
+				'builder'    => self::builder_label( $s ),
+				'php'        => $rep ? $rep['php_version'] : '',
+				'php_minor'  => $rep ? FTWS_Util::minor( $rep['php_version'] ) : '',
+				'wp'         => $rep ? $rep['wp_version'] : '',
+				'woo'        => $rep ? $rep['woocommerce'] : null,
+				'ssl_days'   => isset( $s['ssl']['days_left'] ) ? $s['ssl']['days_left'] : null,
+				'flags'      => $s['flags'],
+				'auto'       => $s['auto_pending'],
+				'error'      => isset( $s['error'] ) ? $s['error'] : '',
+				'plugins'    => $rep ? $rep['plugins'] : array(),
+				'themes'     => $rep ? $rep['themes'] : array(),
+				'mail'       => $rep ? $rep['mail'] : null,
+				'security'   => $rep ? $rep['security'] : null,
+				'activity'   => $rep ? $rep['activity'] : null,
+				'tech'       => $rep ? $rep['tech'] : null,
+				'db'         => $rep ? $rep['db_version'] : '',
+				'server'     => $rep ? $rep['server'] : null,
+			);
+		}
+		return $rows;
+	}
+}
