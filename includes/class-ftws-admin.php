@@ -10,12 +10,48 @@ class FTWS_Admin {
 
 	const SETTINGS_SLUG = 'ftweb-site-status';
 	const HUB_SLUG      = 'ftweb-status-hub';
+	const OPT_HIDE      = 'ftweb_status_hide';
+	const OPT_OWNER     = 'ftweb_status_owner';
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_post' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FTWS_FILE ), array( __CLASS__, 'action_links' ) );
+		add_filter( 'all_plugins', array( __CLASS__, 'hide_from_list' ) );
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'hide_from_updates' ) );
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Verbergen voor andere beheerders                                    */
+	/* ------------------------------------------------------------------ */
+
+	/** Verborgen voor de huidige gebruiker? Alleen de eigenaar ziet de plugin. */
+	public static function hidden_for_current_user() {
+		if ( ! get_option( self::OPT_HIDE ) ) {
+			return false;
+		}
+		$owner = (int) get_option( self::OPT_OWNER );
+		$user  = get_current_user_id();
+		return $owner && $user && $user !== $owner;
+	}
+
+	public static function hide_from_list( $plugins ) {
+		if ( self::hidden_for_current_user() ) {
+			unset( $plugins[ plugin_basename( FTWS_FILE ) ] );
+		}
+		return $plugins;
+	}
+
+	/**
+	 * Ook geen updatemelding tonen aan andere beheerders. Alleen in het beheerscherm:
+	 * automatische updates via cron (zonder ingelogde gebruiker) blijven gewoon werken.
+	 */
+	public static function hide_from_updates( $value ) {
+		if ( is_object( $value ) && ! empty( $value->response ) && is_admin() && ! wp_doing_cron() && self::hidden_for_current_user() ) {
+			unset( $value->response[ plugin_basename( FTWS_FILE ) ] );
+		}
+		return $value;
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -23,8 +59,11 @@ class FTWS_Admin {
 	/* ------------------------------------------------------------------ */
 
 	public static function activate() {
-		if ( ! get_option( FTWS_Agent::OPT_KEY ) ) {
-			add_option( FTWS_Agent::OPT_KEY, FTWS_Util::new_key(), '', 'no' );
+		FTWS_Agent::key();
+		// Wie de plugin activeert wordt eigenaar; voor andere beheerders standaard verborgen.
+		if ( ! get_option( self::OPT_OWNER ) && get_current_user_id() ) {
+			add_option( self::OPT_OWNER, get_current_user_id(), '', 'no' );
+			add_option( self::OPT_HIDE, 1, '', 'no' );
 		}
 		if ( ! get_option( FTWS_Hub::OPT_KEY ) ) {
 			add_option( FTWS_Hub::OPT_KEY, FTWS_Util::new_key(), '', 'no' );
@@ -42,6 +81,8 @@ class FTWS_Admin {
 		$opts = array(
 			FTWS_Agent::OPT_KEY,
 			FTWS_Agent::OPT_LAST_LOGIN,
+			self::OPT_HIDE,
+			self::OPT_OWNER,
 			FTWS_Hub::OPT_ENABLED,
 			FTWS_Hub::OPT_SITES,
 			FTWS_Hub::OPT_KEY,
@@ -91,6 +132,9 @@ class FTWS_Admin {
 	}
 
 	public static function menu() {
+		if ( self::hidden_for_current_user() ) {
+			return;
+		}
 		add_options_page( 'FTWeb Site Status', 'FTWeb Site Status', 'manage_options', self::SETTINGS_SLUG, array( __CLASS__, 'render_settings' ) );
 		if ( FTWS_Hub::enabled() ) {
 			add_menu_page( 'FTWeb Status', 'FTWeb Status', 'manage_options', self::HUB_SLUG, array( __CLASS__, 'render_hub' ), 'dashicons-heart', 2 );
@@ -160,7 +204,7 @@ class FTWS_Admin {
 	/* ------------------------------------------------------------------ */
 
 	public static function handle_post() {
-		if ( empty( $_POST['ftws_action'] ) || ! current_user_can( 'manage_options' ) ) {
+		if ( empty( $_POST['ftws_action'] ) || ! current_user_can( 'manage_options' ) || self::hidden_for_current_user() ) {
 			return;
 		}
 		check_admin_referer( 'ftws' );
@@ -173,6 +217,15 @@ class FTWS_Admin {
 			case 'new_site_key':
 				update_option( FTWS_Agent::OPT_KEY, FTWS_Util::new_key(), false );
 				$msg = 'site_key';
+				break;
+
+			case 'save_hide':
+				$hide = ! empty( $_POST['hide_plugin'] );
+				update_option( self::OPT_HIDE, $hide ? 1 : 0, false );
+				if ( $hide ) {
+					update_option( self::OPT_OWNER, get_current_user_id(), false );
+				}
+				$msg = 'saved';
 				break;
 
 			case 'toggle_hub':
@@ -309,9 +362,10 @@ class FTWS_Admin {
 	/* ------------------------------------------------------------------ */
 
 	public static function render_settings() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || self::hidden_for_current_user() ) {
 			return;
 		}
+		$owner = get_userdata( (int) get_option( self::OPT_OWNER ) );
 		?>
 		<div class="wrap">
 			<h1>FTWeb Site Status</h1>
@@ -320,8 +374,24 @@ class FTWS_Admin {
 
 			<h2>Regel voor de hub</h2>
 			<p>Plak deze regel in de hub bij <em>Websites</em>. Vul daarachter eventueel hosting, klant en contract aan.</p>
-			<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( home_url() . ' | ' . get_option( FTWS_Agent::OPT_KEY ) . ' |  |  | ' ); ?>"></p>
+			<p><input type="text" class="large-text code" readonly onclick="this.select()" value="<?php echo esc_attr( home_url() . ' | ' . FTWS_Agent::key() . ' |  |  | ' ); ?>"></p>
 			<?php self::button( 'new_site_key', 'Nieuwe sleutel maken' ); ?>
+
+			<hr>
+			<h2>Zichtbaarheid</h2>
+			<form method="post">
+				<?php wp_nonce_field( 'ftws' ); ?>
+				<input type="hidden" name="ftws_action" value="save_hide">
+				<p><label><input type="checkbox" name="hide_plugin" value="1" <?php checked( (bool) get_option( self::OPT_HIDE ) ); ?>> Verberg deze plugin voor andere beheerders</label></p>
+				<p class="description">
+					<?php if ( get_option( self::OPT_HIDE ) && $owner ) : ?>
+						Alleen zichtbaar voor <strong><?php echo esc_html( $owner->user_login ); ?></strong>. Andere beheerders zien de plugin niet in hun lijst en kunnen hem niet uitzetten.
+					<?php else : ?>
+						Bij opslaan word jij (<?php echo esc_html( wp_get_current_user()->user_login ); ?>) de enige die de plugin ziet. Updates blijven gewoon automatisch werken.
+					<?php endif; ?>
+				</p>
+				<p><button class="button">Opslaan</button></p>
+			</form>
 
 			<hr>
 			<h2>Hub</h2>
@@ -343,7 +413,7 @@ class FTWS_Admin {
 	/* ------------------------------------------------------------------ */
 
 	public static function render_hub() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || self::hidden_for_current_user() ) {
 			return;
 		}
 		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification

@@ -1,4 +1,4 @@
-FTWeb Site Status 1.0.0
+FTWeb Site Status 1.0.1
 =======================
 
 HUB (eenmalig, op je beheer-subdomein, bijv. status.ftweb.nl)
@@ -16,6 +16,10 @@ ELKE KLANTSITE
    Voorbeeld: https://garageroest.nl | sleutel | WNed | Garage Roest | ja
 
 LET OP
+- Wie de plugin activeert, is de eigenaar. Voor andere beheerders (bijv. de klant)
+  is de plugin standaard verborgen: niet in de pluginlijst, niet in Instellingen,
+  geen updatemeldingen. Automatische updates werken gewoon door.
+  Aan/uit: Instellingen > FTWeb Site Status > Zichtbaarheid.
 - De plugin is alleen-lezen: hij wijzigt niets op de sites.
 - Blokkeert een beveiligingsplugin of firewall de REST API, dan meldt de hub
   "HTTP 401/403". Sta dan de route /ftweb-status/v1/report toe.

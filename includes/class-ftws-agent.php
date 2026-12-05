@@ -81,9 +81,19 @@ class FTWS_Agent {
 		);
 	}
 
+	/** Sitesleutel; wordt aangemaakt als hij nog niet bestaat. */
+	public static function key() {
+		$key = (string) get_option( self::OPT_KEY );
+		if ( '' === $key ) {
+			$key = FTWS_Util::new_key();
+			update_option( self::OPT_KEY, $key, false );
+		}
+		return $key;
+	}
+
 	public static function check_key( WP_REST_Request $request ) {
 		$given    = (string) $request->get_header( 'x-ftweb-key' );
-		$expected = (string) get_option( self::OPT_KEY );
+		$expected = self::key();
 		return '' !== $given && '' !== $expected && hash_equals( $expected, $given );
 	}
 
