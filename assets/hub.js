@@ -267,6 +267,8 @@
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
 				{ label: 'Builder', render: function (r) { return r.builder; }, sort: function (r) { return r.builder; } },
+				{ label: 'Cookies', render: cookiesCell, sort: function (r) { return r.cookies; } },
+				{ label: 'Privacy', render: privacyCell, sort: function (r) { return r.privacy; } },
 				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
 				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
 				{ label: 'Signalen', render: flagSummary }
@@ -307,6 +309,33 @@
 		return span;
 	}
 
+	function cookiesCell(r) {
+		var d = r.privacy_detect;
+		var found = d && d.cookie && d.cookie.length ? d.cookie.join(', ') : '';
+		if (r.cookies) {
+			var lvl = r.cookies === 'nee' || r.cookies === 'cookiewall' || found ? 'green' : 'orange';
+			return el('span', { title: found ? 'Cookiebanner: ' + found : 'Geen cookiebanner-plugin gevonden' }, [dot(lvl), ' ' + r.cookies]);
+		}
+		return el('span', { class: 'ftws-muted', title: 'Nog niet ingevuld (Bewerken)' }, [dot('info'), found ? ' ? (' + found + ')' : ' ?']);
+	}
+
+	function privacyCell(r) {
+		var page = r.privacy_detect && r.privacy_detect.page;
+		if (r.privacy) {
+			return el('span', { title: page ? 'Privacypagina: ' + page : '' }, [dot(r.privacy === 'ja' ? 'green' : 'orange'), ' ' + r.privacy]);
+		}
+		return el('span', { class: 'ftws-muted', title: 'Nog niet ingevuld (Bewerken)' }, [dot('info'), page ? ' ? (pagina gevonden)' : ' ?']);
+	}
+
+	function mailLinks(emails) {
+		var span = el('span');
+		String(emails || '').split(/\s*,\s*/).filter(Boolean).forEach(function (e, i) {
+			if (i) { span.appendChild(document.createTextNode(', ')); }
+			span.appendChild(el('a', { href: 'mailto:' + e, text: e }));
+		});
+		return span;
+	}
+
 	function uptimeCell(r) {
 		if (!r.uptime) { return el('span', { class: 'ftws-muted', text: '-' }); }
 		if (r.uptime.up) {
@@ -327,7 +356,7 @@
 		var box = el('div', { class: 'ftws-card' }, [el('h4', { text: 'Klant ' + c.nr + ': ' + c.naam })]);
 		var lines = [];
 		if (c.contact) { lines.push(el('div', { text: c.contact })); }
-		if (c.email) { lines.push(el('div', {}, [el('a', { href: 'mailto:' + c.email, text: c.email })])); }
+		if (c.email) { lines.push(el('div', {}, [mailLinks(c.email)])); }
 		if (c.tel) { lines.push(el('div', {}, [el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel })])); }
 		lines.push(el('div', { class: 'ftws-muted', text: 'Verwerkersovereenkomst: ' + (c.avg === 'ja' ? 'getekend' : c.avg === 'nee' ? 'niet getekend' : 'onbekend') }));
 		if (c.notitie) { lines.push(el('div', { class: 'ftws-muted', text: c.notitie })); }
@@ -613,7 +642,7 @@
 		{ key: 'klantnummer', label: 'Klantnummer', list: 'ftws-client-list' },
 		{ key: 'naam', label: 'Klantnaam' },
 		{ key: 'contact', label: 'Contactpersoon' },
-		{ key: 'email', label: 'E-mail', type: 'email' },
+		{ key: 'email', label: 'E-mail', help: 'Meerdere adressen? Scheid ze met een komma.' },
 		{ key: 'tel', label: 'Telefoon', type: 'tel' },
 		{ key: 'avg', label: 'Verwerkersovereenkomst akkoord', options: YESNO },
 		{ key: 'notitie', label: 'Notitie over de klant', type: 'textarea' }
@@ -827,7 +856,7 @@
 			var n = counts[c.nr] || {};
 			tb.appendChild(el('tr', {}, [
 				el('td', { text: c.nr }), el('td', {}, [el('strong', { text: c.naam })]), el('td', { text: c.contact }),
-				el('td', {}, [c.email ? el('a', { href: 'mailto:' + c.email, text: c.email }) : '']),
+				el('td', {}, [c.email ? mailLinks(c.email) : '']),
 				el('td', {}, [c.tel ? el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel }) : '']),
 				el('td', {}, [c.avg === 'ja' ? dot('green') : c.avg === 'nee' ? dot('red') : dot('info'), ' ' + (c.avg || 'onbekend')]),
 				el('td', { text: String(n.sites || 0) }), el('td', { text: String(n.domains || 0) }), el('td', { text: c.notitie }),

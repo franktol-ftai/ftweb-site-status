@@ -563,7 +563,7 @@ class FTWS_Admin {
 				$count[ $s['klantnummer'] ]['sites'] = ( isset( $count[ $s['klantnummer'] ]['sites'] ) ? $count[ $s['klantnummer'] ]['sites'] : 0 ) + 1;
 			}
 		}
-		foreach ( FTWS_Domains::config() as $d ) {
+		foreach ( FTWS_Domains::all_domains() as $d ) {
 			if ( ! empty( $d['klantnummer'] ) ) {
 				$count[ $d['klantnummer'] ]['domains'] = ( isset( $count[ $d['klantnummer'] ]['domains'] ) ? $count[ $d['klantnummer'] ]['domains'] : 0 ) + 1;
 			}

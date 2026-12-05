@@ -48,12 +48,12 @@ class FTWS_Editor {
 	/** Klantgegevens uit het formulier opslaan (aanmaken of bijwerken). */
 	private static function save_client_from_post( $nr, $old_nr = '' ) {
 		$clients = FTWS_CRM::clients();
-		$email   = sanitize_email( self::field( 'email' ) );
+		$email   = FTWS_CRM::clean_emails( isset( $_POST['email'] ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification -- guard() controleert de nonce.
 		$client  = array(
 			'nr'      => $nr,
 			'naam'    => self::field( 'naam' ),
 			'contact' => self::field( 'contact' ),
-			'email'   => is_email( $email ) ? $email : '',
+			'email'   => $email,
 			'tel'     => preg_replace( '/[^0-9+ ()-]/', '', self::field( 'tel', 40 ) ),
 			'notitie' => self::field( 'notitie', 500 ),
 			'avg'     => self::choice( 'avg', array( 'ja', 'nee' ) ),

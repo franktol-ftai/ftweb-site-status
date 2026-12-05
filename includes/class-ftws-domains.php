@@ -81,7 +81,7 @@ class FTWS_Domains {
 	}
 
 	/** Alle te controleren domeinen: de lijst plus de domeinen van gekoppelde sites. */
-	private static function all_domains() {
+	public static function all_domains() {
 		$out = array();
 		foreach ( self::config() as $row ) {
 			$d         = FTWS_Util::bare_host( $row['domain'] );

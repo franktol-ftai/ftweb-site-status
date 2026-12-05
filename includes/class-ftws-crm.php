@@ -107,12 +107,12 @@ class FTWS_CRM {
 			if ( '' === $nr ) {
 				continue;
 			}
-			$email      = isset( $p[3] ) ? sanitize_email( $p[3] ) : '';
+			$email      = isset( $p[3] ) ? self::clean_emails( $p[3] ) : '';
 			$out[ $nr ] = array(
 				'nr'      => $nr,
 				'naam'    => isset( $p[1] ) ? sanitize_text_field( $p[1] ) : '',
 				'contact' => isset( $p[2] ) ? sanitize_text_field( $p[2] ) : '',
-				'email'   => is_email( $email ) ? $email : '',
+				'email'   => $email,
 				'tel'     => isset( $p[4] ) ? preg_replace( '/[^0-9+ ()-]/', '', $p[4] ) : '',
 				'notitie' => isset( $p[5] ) ? sanitize_text_field( $p[5] ) : '',
 				'avg'     => isset( $p[6] ) && in_array( strtolower( $p[6] ), array( 'ja', 'nee' ), true ) ? strtolower( $p[6] ) : '',
@@ -120,6 +120,18 @@ class FTWS_CRM {
 		}
 		uksort( $out, 'strnatcasecmp' );
 		return $out;
+	}
+
+	/** Een of meer e-mailadressen (gescheiden door komma, puntkomma, slash of spatie), alleen geldige. */
+	public static function clean_emails( $raw ) {
+		$out = array();
+		foreach ( preg_split( '/[\s,;\/]+/', (string) $raw ) as $e ) {
+			$e = sanitize_email( $e );
+			if ( is_email( $e ) && ! in_array( $e, $out, true ) ) {
+				$out[] = $e;
+			}
+		}
+		return implode( ', ', $out );
 	}
 
 	public static function clients_text() {
