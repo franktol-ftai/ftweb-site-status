@@ -686,7 +686,7 @@
 	/* Overzicht (nieuw): domeinen en websites samen                     */
 	/* ---------------------------------------------------------------- */
 
-	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Website zonder plugin', mail: 'Alleen mail', parked: 'Geparkeerd' };
+	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Niet gekoppeld', mail: 'Alleen mail', parked: 'Geparkeerd' };
 	var KIND_ORDER = { wordpress: 0, 'static': 0, web: 1, redirect: 2, mail: 3, parked: 4 };
 
 	function domainKind(d) {
@@ -829,7 +829,7 @@
 			filters: [
 				{ key: 'level', label: 'Status', type: 'select', options: [{ value: 'red', label: 'Rood' }, { value: 'orange', label: 'Oranje' }, { value: 'green', label: 'Groen' }, { value: 'action', label: 'Rood + oranje' }],
 					test: function (r, v) { return v === 'action' ? r.level !== 'green' : r.level === v; } },
-				{ key: 'kind', label: 'Soort', type: 'select', options: [{ value: 'site', label: 'Websites' }, { value: 'redirect', label: 'Doorverwijzingen' }, { value: 'web', label: 'Website zonder plugin' }, { value: 'mail', label: 'Alleen mail' }, { value: 'parked', label: 'Geparkeerd' }],
+				{ key: 'kind', label: 'Soort', type: 'select', options: [{ value: 'site', label: 'Websites' }, { value: 'redirect', label: 'Doorverwijzingen' }, { value: 'web', label: 'Niet gekoppeld' }, { value: 'mail', label: 'Alleen mail' }, { value: 'parked', label: 'Geparkeerd' }],
 					test: function (r, v) { return v === 'site' ? !!r.site : r.kind === v; } },
 				{ key: 'hosting', label: 'Hosting', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.hosting; })); }, test: function (r, v) { return r.hosting === v; } },
 				{ key: 'builder', label: 'Builder', type: 'select', options: function (rs) { return uniq([].concat.apply([], rs.map(function (r) { return r.builders; }))); }, test: function (r, v) { return r.builders.indexOf(v) !== -1; } },
