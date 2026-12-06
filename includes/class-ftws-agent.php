@@ -405,13 +405,29 @@ class FTWS_Agent {
 		return '';
 	}
 
-	/** URL van de gepubliceerde privacypagina (Instellingen > Privacy), of leeg. */
+	/**
+	 * URL van de gepubliceerde privacypagina, of leeg.
+	 * 1. De pagina die in Instellingen > Privacy is gekozen.
+	 * 2. Anders: een gepubliceerde pagina met "privacy" in de titel of het adres
+	 *    (privacyverklaring, privacybeleid, privacy-statement, ook Complianz-documenten).
+	 */
 	private static function privacy_page() {
 		$id = (int) get_option( 'wp_page_for_privacy_policy' );
 		if ( $id && 'publish' === get_post_status( $id ) ) {
 			return get_permalink( $id );
 		}
-		return '';
+		global $wpdb;
+		$like  = '%' . $wpdb->esc_like( 'privacy' ) . '%';
+		$found = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND ( post_name LIKE %s OR post_title LIKE %s OR post_content LIKE %s ) ORDER BY ( post_name LIKE %s ) DESC, ID ASC LIMIT 1",
+				$like,
+				$like,
+				'%' . $wpdb->esc_like( 'cmplz-document type="privacy-statement' ) . '%',
+				$like
+			)
+		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $found ? get_permalink( (int) $found ) : '';
 	}
 
 	private static function security() {
