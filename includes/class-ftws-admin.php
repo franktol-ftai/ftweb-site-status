@@ -353,6 +353,9 @@ class FTWS_Admin {
 				break;
 		}
 
+		if ( ! empty( $_POST['ftws_back'] ) && self::HUB_SLUG === $page ) {
+			$tab = sanitize_key( wp_unslash( $_POST['ftws_back'] ) );
+		}
 		$args = array(
 			'page'     => $page,
 			'ftws_msg' => $msg,
@@ -423,9 +426,12 @@ class FTWS_Admin {
 		return array_values( $out );
 	}
 
-	private static function button( $action, $label, $class = 'button' ) {
+	private static function button( $action, $label, $class = 'button', $back = '' ) {
 		echo '<form method="post" class="ftws-inline">';
 		wp_nonce_field( 'ftws' );
+		if ( $back ) {
+			echo '<input type="hidden" name="ftws_back" value="' . esc_attr( $back ) . '">';
+		}
 		echo '<input type="hidden" name="ftws_action" value="' . esc_attr( $action ) . '"><button class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></form>';
 	}
 
@@ -506,6 +512,7 @@ class FTWS_Admin {
 		}
 		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification
 		$tabs = array(
+			'overzicht'    => 'Overzicht (nieuw)',
 			'websites'     => 'Websites',
 			'domeinen'     => 'Domeinen',
 			'klanten'      => 'Klanten',
@@ -521,7 +528,17 @@ class FTWS_Admin {
 				<?php endforeach; ?>
 			</nav>
 
-			<?php if ( 'websites' === $tab ) : ?>
+			<?php if ( 'overzicht' === $tab ) : ?>
+				<div class="ftws-bar">
+					<span id="ftws-overview-time" class="ftws-muted"></span>
+					<?php self::button( 'refresh_sites', 'Websites controleren', 'button button-primary', 'overzicht' ); ?>
+					<?php self::button( 'refresh_domains', 'Domeinen controleren', 'button', 'overzicht' ); ?>
+					<button type="button" class="button button-primary" id="ftws-add-site">+ Website</button>
+					<button type="button" class="button" id="ftws-add-domain">+ Domein</button>
+				</div>
+				<div id="ftws-incidents"></div>
+				<div id="ftws-overview"></div>
+			<?php elseif ( 'websites' === $tab ) : ?>
 				<div class="ftws-bar">
 					<span id="ftws-sites-time" class="ftws-muted"></span>
 					<?php self::button( 'refresh_sites', 'Websites nu controleren', 'button button-primary' ); ?>
