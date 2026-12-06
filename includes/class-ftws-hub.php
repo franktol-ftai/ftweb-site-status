@@ -215,6 +215,8 @@ class FTWS_Hub {
 			}
 		}
 
+		self::check_xmlrpc( $results );
+
 		$seen_old = get_option( self::OPT_SEEN, array() );
 		$seen_old = is_array( $seen_old ) ? $seen_old : array();
 		$seen_new = array();
@@ -405,8 +407,12 @@ class FTWS_Hub {
 			if ( ! empty( $sec['file_edit'] ) ) {
 				$add( 'info', 'Bestandseditor in WordPress staat aan (DISALLOW_FILE_EDIT)', 'beveiliging' );
 			}
-			if ( ! empty( $sec['xmlrpc'] ) ) {
-				$add( 'info', 'XML-RPC staat aan volgens WordPress', 'beveiliging' );
+			// Echte test vanaf de hub gaat voor; anders wat WordPress zelf zegt.
+			// Open = WordPress heeft het niet uitgezet EN xmlrpc.php is van buitenaf bereikbaar (niet geblokkeerd door server/firewall).
+			$reachable   = isset( $r['xmlrpc_open'] ) && null !== $r['xmlrpc_open'] ? $r['xmlrpc_open'] : true;
+			$xmlrpc_open = ! empty( $sec['xmlrpc'] ) && $reachable;
+			if ( $xmlrpc_open ) {
+				$add( 'info', 'XML-RPC is van buitenaf bereikbaar (xmlrpc.php). Niet nodig? Uitzetten, bijv. in Security Optimizer.', 'beveiliging' );
 			}
 
 			// Privacy en cookies (hints; jouw eigen invoer gaat voor).
@@ -507,6 +513,29 @@ class FTWS_Hub {
 	}
 
 	/** Signalen ordenen: rood, oranje, info (volgorde binnen een niveau blijft gelijk). */
+	/**
+	 * Test per WordPress-site of xmlrpc.php echt bereikbaar is. Open = HTTP 405 met de standaardtekst
+	 * van WordPress ("accepts POST requests only"). Al het andere (403, 404, firewall) = dicht.
+	 * Alleen voor sites die nog geen uitslag hebben (bij een enkele-site-controle blijft de rest staan).
+	 */
+	private static function check_xmlrpc( &$results ) {
+		$reqs = array();
+		foreach ( $results as $url => $r ) {
+			if ( ! empty( $r['ok'] ) && ( ! isset( $r['type'] ) || 'wordpress' === $r['type'] ) && ! array_key_exists( 'xmlrpc_open', $r ) ) {
+				$reqs[ $url ] = array( 'url' => trailingslashit( $url ) . 'xmlrpc.php' );
+			}
+		}
+		foreach ( array_chunk( $reqs, 10, true ) as $batch ) {
+			foreach ( FTWS_Util::multi_get( $batch, 15, false ) as $url => $res ) {
+				if ( $res['error'] ) {
+					$results[ $url ]['xmlrpc_open'] = null; // onbekend, val terug op WordPress zelf
+				} else {
+					$results[ $url ]['xmlrpc_open'] = 405 === $res['code'] && false !== stripos( $res['body'], 'POST requests only' );
+				}
+			}
+		}
+	}
+
 	public static function sort_flags( $flags ) {
 		$order = array(
 			'red'    => 0,

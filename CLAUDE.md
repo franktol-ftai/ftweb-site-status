@@ -14,7 +14,8 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
 - `includes/class-ftws-crm.php`: logboek per site (AJAX) en klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`).
 - `includes/class-ftws-editor.php`: AJAX-opslag voor de formulieren (site + klant in één formulier, klant, domein). Na opslaan site: `FTWS_Hub::refresh( $url )` controleert alleen die site.
-- `assets/hub.js`: dashboard met filters, sorteren, CSV, logboek; alle tekst via textContent.
+- `assets/hub.js`: dashboard met filters, sorteren, CSV, logboek, gezondheidsbalk (100 − 30/rood − 10/oranje − 2/info) met pop-up; alle tekst via textContent.
+- XML-RPC-signaal: alleen als WordPress het niet uitzet én xmlrpc.php van buitenaf 405 'POST requests only' geeft (hub test dat zelf).
 
 ## Invoer
 Formulieren in het dashboard (primair). Tekstinvoer onder Instellingen > Geavanceerd:

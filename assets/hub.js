@@ -202,20 +202,36 @@
 		return dl;
 	}
 
+	/** Gezondheidsscore 0-100: rood -30, oranje -10, info -2. */
+	function healthScore(r) {
+		var sc = 100;
+		r.flags.forEach(function (f) { sc -= f.level === 'red' ? 30 : f.level === 'orange' ? 10 : f.level === 'info' ? 2 : 0; });
+		return Math.max(0, Math.min(100, sc));
+	}
+
+	function healthColor(sc) {
+		if (sc >= 90) { return ['#9ccc65', '#7cb342']; }
+		if (sc >= 75) { return ['#c0c75c', '#a2ab3c']; }
+		if (sc >= 60) { return ['#dcc45e', '#c4a93a']; }
+		if (sc >= 45) { return ['#f3bf5b', '#e8a33a']; }
+		if (sc >= 30) { return ['#ee8a52', '#dd6a30']; }
+		return ['#e5534b', '#c62828'];
+	}
+
 	function flagSummary(r) {
-		var n = { red: 0, orange: 0, info: 0 };
-		r.flags.forEach(function (f) { n[f.level] = (n[f.level] || 0) + 1; });
-		var box = el('span', { class: 'ftws-sig' });
-		['red', 'orange'].forEach(function (l) {
-			if (n[l]) { box.appendChild(el('span', { class: 'ftws-sig-n' }, [dot(l), ' ' + n[l]])); }
+		var sc = healthScore(r);
+		var c = healthColor(sc);
+		var fill = el('span', { class: 'ftws-bar-fill' });
+		fill.style.width = Math.max(sc, 6) + '%';
+		fill.style.background = 'linear-gradient(to bottom, ' + c[0] + ', ' + c[1] + ')';
+		var bar = el('span', { class: 'ftws-health', 'aria-label': 'Gezondheid ' + sc + ' van 100' }, [el('span', { class: 'ftws-bar-track' }, [fill])]);
+		bar.addEventListener('mouseenter', function () {
+			var box = el('div', {}, [el('strong', { text: 'Gezondheid: ' + sc + '/100' })]);
+			box.appendChild(flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : ''));
+			showPop(bar, box);
 		});
-		if (r.auto) { box.appendChild(el('span', { class: 'ftws-sig-n ftws-muted', text: r.auto + ' auto' })); }
-		if (!n.red && !n.orange && !r.auto) { box.appendChild(el('span', { class: 'ftws-muted', text: n.info ? n.info + ' info' : 'OK' })); }
-		if (r.flags.length || r.auto) {
-			box.addEventListener('mouseenter', function () { showPop(box, flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')); });
-			box.addEventListener('mouseleave', hidePop);
-		}
-		return box;
+		bar.addEventListener('mouseleave', hidePop);
+		return bar;
 	}
 
 	/* Zwevende pop-up (position: fixed, zodat de scrollende tabel hem niet afknipt). */
@@ -292,11 +308,12 @@
 				{ label: 'Privacy', render: privacyCell, sort: privacyText },
 				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
 				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
-				{ label: 'Signalen', render: flagSummary, sort: function (r) { return LEVEL_ORDER[r.level] * 100 - r.flags.length; } }
+				{ label: 'Gezondheid', render: flagSummary, sort: function (r) { return 1000 + healthScore(r); } }
 			],
 			detail: siteDetail,
 			csv: [
 				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
+				{ label: 'Gezondheid', value: function (r) { return healthScore(r); } },
 				{ label: 'Site', value: function (r) { return r.host; } },
 				{ label: 'Klant', value: function (r) { return r.klant; } },
 				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
