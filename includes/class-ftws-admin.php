@@ -272,7 +272,7 @@ class FTWS_Admin {
 				update_option( FTWS_Hub::OPT_SITES, self::parse_sites( isset( $_POST['sites'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sites'] ) ) : '' ), false );
 				FTWS_Hub::refresh(); // direct controleren, zodat nieuwe sites meteen zichtbaar zijn
 				$page = self::HUB_SLUG;
-				$tab  = 'websites';
+				$tab  = 'overzicht';
 				$msg  = 'saved_checked';
 				break;
 
@@ -313,7 +313,7 @@ class FTWS_Admin {
 				ksort( $list );
 				update_option( FTWS_Domains::OPT_LIST, array_values( $list ), false );
 				$page = self::HUB_SLUG;
-				$tab  = 'domeinen';
+				$tab  = 'overzicht';
 				$msg  = 'saved';
 				break;
 
@@ -327,21 +327,21 @@ class FTWS_Admin {
 			case 'check_uptime':
 				FTWS_Uptime::check();
 				$page = self::HUB_SLUG;
-				$tab  = 'websites';
+				$tab  = 'overzicht';
 				$msg  = 'refreshed';
 				break;
 
 			case 'refresh_sites':
 				FTWS_Hub::refresh();
 				$page = self::HUB_SLUG;
-				$tab  = 'websites';
+				$tab  = 'overzicht';
 				$msg  = 'refreshed';
 				break;
 
 			case 'refresh_domains':
 				FTWS_Domains::refresh();
 				$page = self::HUB_SLUG;
-				$tab  = 'domeinen';
+				$tab  = 'overzicht';
 				$msg  = 'refreshed';
 				break;
 
@@ -510,11 +510,12 @@ class FTWS_Admin {
 		if ( ! current_user_can( 'manage_options' ) || self::hidden_for_current_user() ) {
 			return;
 		}
-		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'websites'; // phpcs:ignore WordPress.Security.NonceVerification
+		$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overzicht'; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( in_array( $tab, array( 'websites', 'domeinen' ), true ) ) {
+			$tab = 'overzicht'; // oude tabbladen (tot 1.1.x)
+		}
 		$tabs = array(
-			'overzicht'    => 'Overzicht (nieuw)',
-			'websites'     => 'Websites',
-			'domeinen'     => 'Domeinen',
+			'overzicht'    => 'Overzicht',
 			'klanten'      => 'Klanten',
 			'instellingen' => 'Instellingen',
 		);
@@ -535,25 +536,10 @@ class FTWS_Admin {
 					<?php self::button( 'refresh_domains', 'Domeinen controleren', 'button', 'overzicht' ); ?>
 					<button type="button" class="button button-primary" id="ftws-add-site">+ Website</button>
 					<button type="button" class="button" id="ftws-add-domain">+ Domein</button>
+					<?php self::button( 'check_uptime', 'Bereikbaarheid checken', 'button', 'overzicht' ); ?>
 				</div>
 				<div id="ftws-incidents"></div>
 				<div id="ftws-overview"></div>
-			<?php elseif ( 'websites' === $tab ) : ?>
-				<div class="ftws-bar">
-					<span id="ftws-sites-time" class="ftws-muted"></span>
-					<?php self::button( 'refresh_sites', 'Websites nu controleren', 'button button-primary' ); ?>
-					<?php self::button( 'check_uptime', 'Bereikbaarheid nu checken' ); ?>
-					<button type="button" class="button button-primary" id="ftws-add-site">+ Site toevoegen</button>
-				</div>
-				<div id="ftws-incidents"></div>
-				<div id="ftws-sites" data-view="sites"></div>
-			<?php elseif ( 'domeinen' === $tab ) : ?>
-				<div class="ftws-bar">
-					<span id="ftws-domains-time" class="ftws-muted"></span>
-					<?php self::button( 'refresh_domains', 'Domeinen nu controleren', 'button button-primary' ); ?>
-					<button type="button" class="button button-primary" id="ftws-add-domain">+ Domein toevoegen</button>
-				</div>
-				<div id="ftws-domains" data-view="domains"></div>
 				<details class="ftws-bulk">
 					<summary>Meerdere domeinen tegelijk toevoegen</summary>
 					<form method="post">

@@ -209,6 +209,7 @@ class FTWS_Editor {
 		if ( '' !== $nr && '' !== self::field( 'naam' ) ) {
 			self::save_client_from_post( $nr );
 		}
+		FTWS_Domains::schedule_background(); // nieuw of gewijzigd domein meteen laten controleren
 		wp_send_json_success();
 	}
 

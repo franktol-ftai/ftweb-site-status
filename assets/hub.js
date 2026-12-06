@@ -256,84 +256,6 @@
 	/* Websites                                                          */
 	/* ---------------------------------------------------------------- */
 
-	function sitesView(root) {
-		var rows = D.sites || [];
-		var t = document.getElementById('ftws-sites-time');
-		if (t) { t.textContent = D.sitesTime ? 'Laatst gecontroleerd: ' + D.sitesTime : ''; }
-
-		var CATS = { updates: 'Updates', php: 'PHP', ssl: 'SSL', beveiliging: 'Beveiliging', mail: 'Mail', licentie: 'Licenties', eigen: 'Eigen plugins', techniek: 'Techniek', activiteit: 'Slapende sites', seo: 'Zoekmachines', plugins: 'Inactieve plugins', bereik: 'Niet bereikbaar' };
-
-		buildView(root, {
-			rows: rows,
-			noun: 'sites',
-			file: 'ftweb-websites',
-			filters: [
-				{ key: 'level', label: 'Status', type: 'select', options: [{ value: 'red', label: 'Rood' }, { value: 'orange', label: 'Oranje' }, { value: 'green', label: 'Groen' }, { value: 'action', label: 'Rood + oranje' }],
-					test: function (r, v) { return v === 'action' ? r.level !== 'green' : r.level === v; } },
-				{ key: 'hosting', label: 'Hosting', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.hosting; })); },
-					test: function (r, v) { return r.hosting === v; } },
-				{ key: 'builder', label: 'Builder', type: 'select', options: function (rs) { return uniq([].concat.apply([], rs.map(function (r) { return r.builders; }))); },
-					test: function (r, v) { return r.builders.indexOf(v) !== -1; } },
-				{ key: 'php', label: 'PHP', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.php_minor; })); },
-					test: function (r, v) { return r.php_minor === v; } },
-				{ key: 'klant', label: 'Klant', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.klant; })); },
-					test: function (r, v) { return r.klant === v; } },
-				{ key: 'contract', label: 'Contract', type: 'select', options: ['ja', 'nee'],
-					test: function (r, v) { return r.contract === v; } },
-				{ key: 'woo', label: 'Webshop', type: 'select', options: [{ value: 'ja', label: 'WooCommerce' }, { value: 'nee', label: 'Geen webshop' }],
-					test: function (r, v) { return v === 'ja' ? !!r.woo : !r.woo; } },
-				{ key: 'avg', label: 'Verwerkersovereenkomst', type: 'select', options: [{ value: 'ja', label: 'Getekend' }, { value: 'nee', label: 'Niet getekend' }, { value: '?', label: 'Onbekend' }],
-					test: function (r, v) { return v === '?' ? !r.avg : r.avg === v; } },
-				{ key: 'cookies', label: 'Cookies', type: 'select', options: [{ value: 'ja', label: 'Cookies: ja' }, { value: 'nee', label: 'Cookies: nee' }, { value: 'cookiewall', label: 'Cookiewall' }, { value: '?', label: 'Onbekend' }],
-					test: function (r, v) { return v === '?' ? !r.cookies : r.cookies === v; } },
-				{ key: 'privacy', label: 'Privacypagina', type: 'select', options: [{ value: 'ja', label: 'Privacypagina: ja' }, { value: 'nee', label: 'Privacypagina: nee' }, { value: '?', label: 'Onbekend' }],
-					test: function (r, v) { return v === '?' ? !r.privacy : r.privacy === v; } },
-				{ key: 'cat', label: 'Signaal', type: 'select', options: Object.keys(CATS).map(function (k) { return { value: k, label: CATS[k] }; }),
-					test: function (r, v) { return r.flags.some(function (f) { return f.cat === v; }); } },
-				{ key: 'plugin', label: 'Plugin bevat…', type: 'text',
-					test: function (r, v) { return r.plugins.some(function (p) { return (p.slug + ' ' + p.name).toLowerCase().indexOf(v) !== -1; }); } },
-				{ key: 'q', label: 'Zoek site of klant…', type: 'text',
-					test: function (r, v) { return (r.host + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(v) !== -1; } }
-			],
-			columns: [
-				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: 'Online', render: uptimeCell, sort: function (r) { return r.uptime ? (r.uptime.up ? 1 : 0) : 2; } },
-				{ label: '', render: siteActions, cls: 'ftws-col-act' },
-				{ label: 'Site', render: siteCell, sort: function (r) { return r.host; } },
-				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', title: r.klant + (r.contract === 'ja' ? ' (onderhoudscontract)' : ''), text: r.klant + (r.contract === 'ja' ? ' ✓' : '') }); }, sort: function (r) { return r.klant; }, cls: 'ftws-col-klant' },
-				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
-				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
-				{ label: 'Builder', render: function (r) { return r.builder; }, sort: function (r) { return r.builder; } },
-				{ label: 'Cookies', render: cookiesCell, sort: cookiesText },
-				{ label: 'Privacy', render: privacyCell, sort: privacyText },
-				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
-				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
-				{ label: 'Gezondheid', render: flagSummary, sort: function (r) { return 1000 + healthScore(r); } }
-			],
-			detail: siteDetail,
-			csv: [
-				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
-				{ label: 'Gezondheid', value: function (r) { return healthScore(r); } },
-				{ label: 'Site', value: function (r) { return r.host; } },
-				{ label: 'Klant', value: function (r) { return r.klant; } },
-				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
-				{ label: 'Contract', value: function (r) { return r.contract; } },
-				{ label: 'Verwerkersovereenkomst', value: function (r) { return r.avg; } },
-				{ label: 'Cookies', value: function (r) { return r.cookies; } },
-				{ label: 'Privacypagina', value: function (r) { return r.privacy; } },
-				{ label: 'Hosting', value: function (r) { return r.hosting; } },
-				{ label: 'Builder', value: function (r) { return r.builder; } },
-				{ label: 'PHP', value: function (r) { return r.php; } },
-				{ label: 'WordPress', value: function (r) { return r.wp; } },
-				{ label: 'WooCommerce', value: function (r) { return r.woo || ''; } },
-				{ label: 'SSL dagen', value: function (r) { return r.ssl_days; } },
-				{ label: 'SMTP', value: function (r) { return r.mail ? r.mail.smtp.join(', ') : ''; } },
-				{ label: 'Signalen', value: function (r) { return r.flags.map(function (f) { return LEVEL_LABEL[f.level] + ': ' + f.text; }).join(' / '); } },
-				{ label: 'Plugins', value: function (r) { return r.plugins.map(function (p) { return p.slug + ' ' + p.version + (p.active ? '' : ' (inactief)'); }).join('; '); } }
-			]
-		});
-	}
-
 	function iconBtn(icon, title, attrs) {
 		var a = Object.assign({ class: 'ftws-ico', title: title, 'aria-label': title }, attrs);
 		return el(a.href ? 'a' : 'button', a, [el('span', { class: 'dashicons ' + icon })]);
@@ -490,21 +412,6 @@
 			.then(function () { if (always) { always(); } });
 	}
 
-	function siteDetail(r) {
-		var wrap = el('div', { class: 'ftws-detail-inner' });
-		var top = el('div', { class: 'ftws-top' });
-		var left = el('div', {}, [el('h4', { text: 'Signalen' }), flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')]);
-		top.appendChild(left);
-		var card = clientCard(r.klantnr);
-		if (card) { top.appendChild(card); }
-		wrap.appendChild(top);
-		wrap.appendChild(privacyLine(r));
-		wrap.appendChild(notesBlock(r.id));
-		if (r.error) { return wrap; }
-		appendSiteTech(wrap, r);
-		return wrap;
-	}
-
 	/** Technische details van een site (statisch of WordPress), herbruikbaar in Overzicht. */
 	function appendSiteTech(wrap, r) {
 		if (r.type === 'static') {
@@ -580,87 +487,6 @@
 		return 'HTTP ' + r.http.code;
 	}
 
-	function domainsView(root) {
-		var rows = D.domains || [];
-		var t = document.getElementById('ftws-domains-time');
-		if (t) { t.textContent = D.domainsTime ? 'Laatst gecontroleerd: ' + D.domainsTime : ''; }
-
-		buildView(root, {
-			rows: rows,
-			noun: 'domeinen',
-			file: 'ftweb-domeinen',
-			filters: [
-				{ key: 'level', label: 'Status', type: 'select', options: [{ value: 'red', label: 'Rood' }, { value: 'orange', label: 'Oranje' }, { value: 'green', label: 'Groen' }, { value: 'action', label: 'Rood + oranje' }],
-					test: function (r, v) { return v === 'action' ? r.level !== 'green' : r.level === v; } },
-				{ key: 'type', label: 'Soort', type: 'select', options: [{ value: 'site', label: 'Gekoppelde website' }, { value: 'redirect', label: 'Doorverwijzing' }, { value: 'mailonly', label: 'Alleen mail' }, { value: 'none', label: 'Geparkeerd/ongebruikt' }],
-					test: function (r, v) {
-						var web = r.a.length || r.www;
-						if (v === 'site') { return r.is_site; }
-						if (v === 'redirect') { return !!r.redirect; }
-						if (v === 'mailonly') { return !web && r.mx.length; }
-						return !web && !r.mx.length;
-					} },
-				{ key: 'hosting', label: 'Hosting', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.hosting; })); },
-					test: function (r, v) { return r.hosting === v; } },
-				{ key: 'dns', label: 'DNS', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.dns; })); },
-					test: function (r, v) { return r.dns === v; } },
-				{ key: 'mail', label: 'Mail', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.mail || 'geen'; })); },
-					test: function (r, v) { return (r.mail || 'geen') === v; } },
-				{ key: 'klant', label: 'Klant', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.klant; })); },
-					test: function (r, v) { return r.klant === v; } },
-				{ key: 'q', label: 'Zoek domein…', type: 'text',
-					test: function (r, v) { return (r.domain + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(v) !== -1; } }
-			],
-			columns: [
-				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: '', cls: 'ftws-col-act', render: function (r) {
-					return el('span', { class: 'ftws-acts' }, [iconBtn('dashicons-edit', 'Bewerken', { type: 'button', onclick: function () { openDomainForm(r.domain); } })]);
-				} },
-				{ label: 'Domein', render: function (r) { return el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }); }, sort: function (r) { return r.domain; } },
-				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', title: r.klant, text: r.klant }); }, sort: function (r) { return r.klant; }, cls: 'ftws-col-klant' },
-				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
-				{ label: 'Website', render: webStatus },
-				{ label: 'Hosting', render: function (r) { return r.hosting || '-'; }, sort: function (r) { return r.hosting; } },
-				{ label: 'DNS', render: function (r) { return r.dns || '-'; } },
-				{ label: 'Mail', render: function (r) { return r.mail || '-'; } },
-				{ label: 'SPF', render: function (r) { return r.mx.length ? r.spf : '-'; } },
-				{ label: 'DMARC', render: function (r) { return r.mx.length ? r.dmarc : '-'; } },
-				{ label: 'SSL', render: function (r) { return r.ssl_days !== null ? r.ssl_days + ' d' : '-'; } },
-				{ label: 'Verloopt', render: function (r) { return typeof r.expires === 'number' ? r.expires + ' d' : r.expires; }, sort: function (r) { return typeof r.expires === 'number' ? r.expires : ''; } }
-			],
-			detail: function (r) {
-				var wrap = el('div', { class: 'ftws-detail-inner' });
-				var top = el('div', { class: 'ftws-top' }, [el('div', {}, [flagList(r.flags.filter(function (f) { return f.level !== 'green'; }))])]);
-				var card = clientCard(r.klantnr);
-				if (card) { top.appendChild(card); }
-				wrap.appendChild(top);
-				wrap.appendChild(kv([
-					['A-record', r.a.join(', ')], ['www', r.www], ['Nameservers', r.ns.join(', ')], ['MX', r.mx.join(', ')],
-					['SPF', r.spf_raw.join(' | ')], ['DMARC-beleid', r.dmarc],
-					['Website', r.http ? (r.http.error ? r.http.error : 'HTTP ' + r.http.code + (r.http.final ? ' (' + r.http.final + ')' : '')) : '-']
-				]));
-				return wrap;
-			},
-			csv: [
-				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
-				{ label: 'Domein', value: function (r) { return r.domain; } },
-				{ label: 'Klant', value: function (r) { return r.klant; } },
-				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
-				{ label: 'Website', value: webStatus },
-				{ label: 'Hosting', value: function (r) { return r.hosting; } },
-				{ label: 'DNS', value: function (r) { return r.dns; } },
-				{ label: 'Nameservers', value: function (r) { return r.ns.join(', '); } },
-				{ label: 'Mail', value: function (r) { return r.mail; } },
-				{ label: 'MX', value: function (r) { return r.mx.join(', '); } },
-				{ label: 'SPF', value: function (r) { return r.spf_raw.join(' | '); } },
-				{ label: 'DMARC', value: function (r) { return r.dmarc; } },
-				{ label: 'SSL dagen', value: function (r) { return r.ssl_days; } },
-				{ label: 'Verloopt (dagen)', value: function (r) { return r.expires; } },
-				{ label: 'Signalen', value: function (r) { return r.flags.map(function (f) { return LEVEL_LABEL[f.level] + ': ' + f.text; }).join(' / '); } }
-			]
-		});
-	}
-
 	function incidentsView(root) {
 		var down = (D.sites || []).filter(function (r) { return r.uptime && !r.uptime.up; });
 		var inc = (D.incidents || []).slice(0, 5);
@@ -695,10 +521,11 @@
 	/* Overzicht (nieuw): domeinen en websites samen                     */
 	/* ---------------------------------------------------------------- */
 
-	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Niet gekoppeld', mail: 'Alleen mail', parked: 'Geparkeerd' };
-	var KIND_ORDER = { wordpress: 0, 'static': 0, web: 1, redirect: 2, mail: 3, parked: 4 };
+	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Niet gekoppeld', mail: 'Alleen mail', parked: 'Geparkeerd', pending: 'Nog niet gecontroleerd' };
+	var KIND_ORDER = { wordpress: 0, 'static': 0, web: 1, redirect: 2, mail: 3, parked: 4, pending: 5 };
 
 	function domainKind(d) {
+		if (d.pending) { return 'pending'; }
 		var web = d.a.length || d.www;
 		if (d.redirect) { return 'redirect'; }
 		if (web) { return 'web'; }
@@ -707,9 +534,19 @@
 	}
 
 	function buildOverviewRows() {
-		var sites = D.sites || [], domains = D.domains || [];
+		var sites = D.sites || [], domains = (D.domains || []).slice();
 		var byDomain = {};
 		domains.forEach(function (d) { byDomain[d.domain] = d; });
+		// Domeinen die al in de lijst staan maar nog niet gecontroleerd zijn.
+		(D.domainConfig || []).forEach(function (c) {
+			if (byDomain[c.domain]) { return; }
+			var cl = (D.clients || {})[c.klantnummer] || {};
+			var d = { domain: c.domain, klant: cl.naam || c.klant || '', klantnr: c.klantnummer || '', level: 'green', pending: true, is_site: false,
+				hosting: '', a: [], www: '', dns: '', ns: [], mail: '', mx: [], spf: '', spf_raw: [], dmarc: '', http: null, redirect: '', ssl_days: null, expires: '',
+				flags: [{ level: 'info', cat: 'dns', text: 'Nog niet gecontroleerd. Dit gebeurt op de achtergrond, of klik op Domeinen controleren.' }] };
+			domains.push(d);
+			byDomain[c.domain] = d;
+		});
 		var used = {};
 		var rows = [];
 
@@ -1048,10 +885,10 @@
 			{ title: 'Klant', intro: el('p', { class: 'ftws-muted', text: 'Kies een bestaand klantnummer om de gegevens over te nemen. Wijzigingen gelden voor alle sites van deze klant.' }), fields: CLIENT_FIELDS }
 		], values, function (data, fail) {
 			data.original = cfg ? cfg.url : '';
-			editorPost('ftws_site_save', data, function () { reloadTo('websites'); }, fail);
+			editorPost('ftws_site_save', data, function () { reloadTo('overzicht'); }, fail);
 		}, cfg ? function (close, msg) {
 			if (!window.confirm(row.host + ' uit het overzicht verwijderen? De plugin op de site zelf blijft staan.')) { return; }
-			editorPost('ftws_site_delete', { original: cfg.url }, function () { reloadTo('websites'); }, function (e) { msg.textContent = e; });
+			editorPost('ftws_site_delete', { original: cfg.url }, function () { reloadTo('overzicht'); }, function (e) { msg.textContent = e; });
 		} : null);
 		bindClientLookup(inputs);
 		if (paste) {
@@ -1081,10 +918,10 @@
 			data.original = cfg ? cfg.domain : '';
 			var cl = (D.clients || {})[data.klantnummer];
 			if (cl) { ['contact', 'email', 'tel', 'avg', 'notitie'].forEach(function (k) { data[k] = cl[k] || ''; }); }
-			editorPost('ftws_domain_save', data, function () { reloadTo('domeinen'); }, fail);
+			editorPost('ftws_domain_save', data, function () { reloadTo('overzicht'); }, fail);
 		}, cfg ? function (close, msg) {
 			if (!window.confirm(domain + ' uit de domeinlijst verwijderen?')) { return; }
-			editorPost('ftws_domain_delete', { original: domain }, function () { reloadTo('domeinen'); }, function (e) { msg.textContent = e; });
+			editorPost('ftws_domain_delete', { original: domain }, function () { reloadTo('overzicht'); }, function (e) { msg.textContent = e; });
 		} : null);
 		bindClientLookup(inputs);
 	}
@@ -1140,9 +977,5 @@
 		var inc = document.getElementById('ftws-incidents');
 		if (inc) { incidentsView(inc); }
 		staticLineBuilder();
-		var s = document.getElementById('ftws-sites');
-		if (s) { sitesView(s); }
-		var d = document.getElementById('ftws-domains');
-		if (d) { domainsView(d); }
 	});
 })();
