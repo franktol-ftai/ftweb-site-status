@@ -63,3 +63,20 @@
 .ftws-modal-actions .ftws-del { margin-left: auto; }
 @media (max-width: 700px) { .ftws-form-grid { grid-template-columns: 1fr; } }
 .ftws-fs > input.code { margin: 4px 0 12px; }
+
+/* Compacte tabel (1.1.5): één regel per site */
+.ftws-scroll { overflow-x: auto; }
+.ftws-table th, .ftws-table td { white-space: nowrap; vertical-align: middle; padding: 6px 8px; }
+.ftws-table .ftws-detail > td { white-space: normal; }
+.ftws-col-act { width: 52px; padding-right: 0 !important; }
+.ftws-acts { display: inline-flex; gap: 2px; }
+.ftws-ico, .ftws-ico-empty { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
+.ftws-ico { border: 0; background: none; cursor: pointer; color: #2271b1; border-radius: 3px; padding: 0; text-decoration: none; }
+.ftws-ico:hover { background: #f0f6fc; color: #135e96; }
+.ftws-ico .dashicons { font-size: 17px; width: 17px; height: 17px; }
+.ftws-col-klant { max-width: 180px; }
+.ftws-trunc { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.ftws-sig { display: inline-flex; gap: 10px; align-items: center; cursor: default; }
+.ftws-sig-n { display: inline-flex; align-items: center; gap: 3px; }
+.ftws-pop { display: none; position: fixed; z-index: 100001; max-width: 460px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,.15); padding: 8px 12px; white-space: normal; pointer-events: none; }
+.ftws-pop .ftws-flags { margin: 0; }

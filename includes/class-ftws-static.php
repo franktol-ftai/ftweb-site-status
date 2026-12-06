@@ -12,14 +12,15 @@ class FTWS_Static {
 	const OPT_MANIFESTS = 'ftweb_status_static_manifests';
 	const FILE_NAME     = 'ftweb-status.php';
 
-	/** Is deze hub-regel een statische site? (URL eindigt op het statusbestand) */
+	/** Is deze hub-regel een statische site? (adres eindigt op een .php-bestand, de naam is vrij) */
 	public static function is_static_url( $url ) {
-		return (bool) preg_match( '#/' . preg_quote( self::FILE_NAME, '#' ) . '$#i', (string) $url );
+		$path = (string) wp_parse_url( (string) $url, PHP_URL_PATH );
+		return (bool) preg_match( '#/[^/]+\.php$#i', $path ) && false === stripos( $path, '/wp-' );
 	}
 
 	/** Basis-URL van een statische site (zonder het statusbestand). */
 	public static function base_url( $url ) {
-		return self::is_static_url( $url ) ? substr( $url, 0, -strlen( self::FILE_NAME ) - 1 ) : $url;
+		return self::is_static_url( $url ) ? preg_replace( '#/[^/]+\.php$#i', '', $url ) : $url;
 	}
 
 	/**

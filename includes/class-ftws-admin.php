@@ -583,13 +583,8 @@ class FTWS_Admin {
 	private static function render_hub_settings() {
 		$sites   = FTWS_Hub::sites_config();
 		$domains = FTWS_Domains::config();
-		$hub_url = add_query_arg(
-			array(
-				'rest_route' => '/' . FTWS_NS . '/hub',
-				'key'        => get_option( FTWS_Hub::OPT_KEY ),
-			),
-			trailingslashit( home_url() )
-		);
+		// rest_url() geeft /wp-json/... (of ?rest_route= zonder mooie permalinks). Dat pad staat in robots.txt van het verbergplugin open.
+		$hub_url = add_query_arg( 'key', get_option( FTWS_Hub::OPT_KEY ), rest_url( FTWS_NS . '/hub' ) );
 		$next_s  = wp_next_scheduled( FTWS_Hub::CRON );
 		$next_d  = wp_next_scheduled( FTWS_Domains::CRON );
 		?>

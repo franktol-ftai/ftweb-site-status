@@ -95,9 +95,9 @@
 		var sortCol = null, sortDir = 1;
 		var hr = el('tr');
 		cfg.columns.forEach(function (c, i) {
-			var th = el('th', { text: c.label });
+			var th = el('th', { text: c.label, class: c.cls || '' });
 			if (c.sort) {
-				th.className = 'ftws-sortable';
+				th.className = (c.cls ? c.cls + ' ' : '') + 'ftws-sortable';
 				th.title = 'Klik om te sorteren';
 				th.addEventListener('click', function () {
 					sortDir = sortCol === i ? -sortDir : 1;
@@ -113,7 +113,7 @@
 
 		root.appendChild(filterBar);
 		root.appendChild(summary);
-		root.appendChild(table);
+		root.appendChild(el('div', { class: 'ftws-scroll' }, [table]));
 
 		function current() {
 			return cfg.rows.filter(function (r) {
@@ -151,7 +151,7 @@
 				var tr = el('tr', { class: 'ftws-row' });
 				cfg.columns.forEach(function (c) {
 					var v = c.render(r);
-					tr.appendChild(el('td', {}, [typeof v === 'string' || typeof v === 'number' ? String(v) : v]));
+					tr.appendChild(el('td', { class: c.cls || '' }, [typeof v === 'string' || typeof v === 'number' ? String(v) : v]));
 				});
 				var detail = el('tr', { class: 'ftws-detail', hidden: 'hidden' }, [el('td', { colspan: cfg.columns.length }, [cfg.detail(r)])]);
 				tr.addEventListener('click', function (e) {
@@ -203,18 +203,38 @@
 	}
 
 	function flagSummary(r) {
-		var red = r.flags.filter(function (f) { return f.level === 'red'; });
-		var orange = r.flags.filter(function (f) { return f.level === 'orange'; });
-		var top = red[0] || orange[0];
-		var parts = [];
-		if (red.length) { parts.push(red.length + ' rood'); }
-		if (orange.length) { parts.push(orange.length + ' oranje'); }
-		if (r.auto) { parts.push(r.auto + ' auto'); }
-		return el('span', {}, [
-			el('strong', { text: parts.join(', ') || 'OK' }),
-			top ? el('div', { class: 'ftws-muted', text: top.text }) : null
-		]);
+		var n = { red: 0, orange: 0, info: 0 };
+		r.flags.forEach(function (f) { n[f.level] = (n[f.level] || 0) + 1; });
+		var box = el('span', { class: 'ftws-sig' });
+		['red', 'orange'].forEach(function (l) {
+			if (n[l]) { box.appendChild(el('span', { class: 'ftws-sig-n' }, [dot(l), ' ' + n[l]])); }
+		});
+		if (r.auto) { box.appendChild(el('span', { class: 'ftws-sig-n ftws-muted', text: r.auto + ' auto' })); }
+		if (!n.red && !n.orange && !r.auto) { box.appendChild(el('span', { class: 'ftws-muted', text: n.info ? n.info + ' info' : 'OK' })); }
+		if (r.flags.length || r.auto) {
+			box.addEventListener('mouseenter', function () { showPop(box, flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')); });
+			box.addEventListener('mouseleave', hidePop);
+		}
+		return box;
 	}
+
+	/* Zwevende pop-up (position: fixed, zodat de scrollende tabel hem niet afknipt). */
+	var POP = null;
+	function showPop(anchor, content) {
+		if (!POP) { POP = el('div', { class: 'ftws-pop' }); document.body.appendChild(POP); }
+		POP.textContent = '';
+		POP.appendChild(content);
+		POP.style.display = 'block';
+		var a = anchor.getBoundingClientRect();
+		var w = POP.offsetWidth, h = POP.offsetHeight;
+		var left = Math.min(a.left, window.innerWidth - w - 12);
+		var top = a.bottom + 6;
+		if (top + h > window.innerHeight - 8) { top = Math.max(8, a.top - h - 6); }
+		POP.style.left = Math.max(8, left) + 'px';
+		POP.style.top = top + 'px';
+	}
+	function hidePop() { if (POP) { POP.style.display = 'none'; } }
+	window.addEventListener('scroll', hidePop, true);
 
 	/* ---------------------------------------------------------------- */
 	/* Websites                                                          */
@@ -262,8 +282,9 @@
 			columns: [
 				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
 				{ label: 'Online', render: uptimeCell, sort: function (r) { return r.uptime ? (r.uptime.up ? 1 : 0) : 2; } },
+				{ label: '', render: siteActions, cls: 'ftws-col-act' },
 				{ label: 'Site', render: siteCell, sort: function (r) { return r.host; } },
-				{ label: 'Klant', render: function (r) { return r.klant + (r.contract === 'ja' ? ' ✓' : ''); }, sort: function (r) { return r.klant; } },
+				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', title: r.klant + (r.contract === 'ja' ? ' (onderhoudscontract)' : ''), text: r.klant + (r.contract === 'ja' ? ' ✓' : '') }); }, sort: function (r) { return r.klant; }, cls: 'ftws-col-klant' },
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
 				{ label: 'Builder', render: function (r) { return r.builder; }, sort: function (r) { return r.builder; } },
@@ -271,7 +292,7 @@
 				{ label: 'Privacy', render: privacyCell, sort: privacyText },
 				{ label: 'PHP', render: function (r) { return r.php || '-'; }, sort: function (r) { return r.php; } },
 				{ label: 'WP', render: function (r) { return r.wp || '-'; }, sort: function (r) { return r.wp; } },
-				{ label: 'Signalen', render: flagSummary }
+				{ label: 'Signalen', render: flagSummary, sort: function (r) { return LEVEL_ORDER[r.level] * 100 - r.flags.length; } }
 			],
 			detail: siteDetail,
 			csv: [
@@ -296,16 +317,26 @@
 		});
 	}
 
+	function iconBtn(icon, title, attrs) {
+		var a = Object.assign({ class: 'ftws-ico', title: title, 'aria-label': title }, attrs);
+		return el(a.href ? 'a' : 'button', a, [el('span', { class: 'dashicons ' + icon })]);
+	}
+
+	/** Vaste kolom met icoontjes links van de sitenaam: beheer en bewerken, altijd op dezelfde plek. */
+	function siteActions(r) {
+		var box = el('span', { class: 'ftws-acts' });
+		box.appendChild(r.admin_url
+			? iconBtn('dashicons-wordpress', 'Naar wp-admin', { href: r.admin_url, target: '_blank', rel: 'noopener' })
+			: el('span', { class: 'ftws-ico-empty' }));
+		box.appendChild(r.id !== D.hubId
+			? iconBtn('dashicons-edit', 'Bewerken', { type: 'button', onclick: function () { openSiteForm(r); } })
+			: el('span', { class: 'ftws-ico-empty' }));
+		return box;
+	}
+
 	function siteCell(r) {
 		var span = el('span', { class: 'ftws-site' }, [el('a', { href: r.url, target: '_blank', rel: 'noopener', text: r.host })]);
-		if (r.admin_url) {
-			span.appendChild(el('a', { href: r.admin_url, target: '_blank', rel: 'noopener', class: 'button button-small ftws-admin-btn', text: 'Beheer' }));
-		} else if (r.type === 'static') {
-			span.appendChild(el('span', { class: 'ftws-badge', text: 'statisch' }));
-		}
-		if (r.id !== D.hubId) {
-			span.appendChild(el('button', { type: 'button', class: 'button-link ftws-edit', text: 'Bewerken', onclick: function () { openSiteForm(r); } }));
-		}
+		if (r.type === 'static') { span.appendChild(el('span', { class: 'ftws-badge', text: 'statisch' })); }
 		return span;
 	}
 
@@ -551,13 +582,11 @@
 			],
 			columns: [
 				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: 'Domein', render: function (r) {
-					return el('span', { class: 'ftws-site' }, [
-						el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }),
-						el('button', { type: 'button', class: 'button-link ftws-edit', text: 'Bewerken', onclick: function () { openDomainForm(r.domain); } })
-					]);
-				}, sort: function (r) { return r.domain; } },
-				{ label: 'Klant', render: function (r) { return r.klant; }, sort: function (r) { return r.klant; } },
+				{ label: '', cls: 'ftws-col-act', render: function (r) {
+					return el('span', { class: 'ftws-acts' }, [iconBtn('dashicons-edit', 'Bewerken', { type: 'button', onclick: function () { openDomainForm(r.domain); } })]);
+				} },
+				{ label: 'Domein', render: function (r) { return el('a', { href: 'https://' + r.domain, target: '_blank', rel: 'noopener', text: r.domain }); }, sort: function (r) { return r.domain; } },
+				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', title: r.klant, text: r.klant }); }, sort: function (r) { return r.klant; }, cls: 'ftws-col-klant' },
 				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
 				{ label: 'Website', render: webStatus },
 				{ label: 'Hosting', render: function (r) { return r.hosting || '-'; }, sort: function (r) { return r.hosting; } },
@@ -765,7 +794,7 @@
 		var cfg = null;
 		if (row) {
 			(D.siteConfig || []).forEach(function (s) {
-				var base = s.url.replace(/\/ftweb-status\.php$/i, '');
+				var base = s.url.replace(/\/[^\/]+\.php$/i, '');
 				if (base.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') === row.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) { cfg = s; }
 			});
 		}

@@ -9,7 +9,7 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-hub.php`: ophalen (parallel, batches van 10), beoordelen, REST `ftweb-status/v1/hub` (param `key`, platte tekst of `format=json`).
 - `includes/class-ftws-domains.php`: DNS/MX/SPF/DMARC/SSL/RDAP per domein.
 - `includes/class-ftws-admin.php`: instellingen, hub-dashboard (tabs), cron (06:00 sites, 06:20 domeinen).
-- `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op `/ftweb-status.php` = statische site.
+- `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op een `.php`-bestand (naam vrij, niet /wp-…) = statische site.
 - `includes/class-ftws-uptime.php`: bereikbaarheid elke 15 min, melding na 2 mislukte checks en bij herstel.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
 - `includes/class-ftws-crm.php`: logboek per site (AJAX) en klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`).
@@ -21,6 +21,9 @@ Formulieren in het dashboard (primair). Tekstinvoer onder Instellingen > Geavanc
 `url | sleutel | hosting | klant | klantnummer | contract | cookies | privacypagina` (oud formaat zonder klantnummer wordt herkend).
 Klanten: `klantnummer | naam | contactpersoon | e-mail | telefoon | notitie | verwerkersovereenkomst`.
 Cookies: ja/nee/cookiewall. Agent herkent cookiebanner-, trackingplugins en privacypagina (hints).
+
+## Dagelijks rapport
+Geplande taak "FTWeb dagelijks onderhoudsrapport" (07:55 Europe/Amsterdam) leest `https://dashboard.ftweb.nl/wp-json/ftweb-status/v1/hub?key=…` via WebFetch. Op de hub staat mu-plugin `ftweb-verberg-site.php` (noindex, voorkant 403, robots.txt met Allow voor /wp-json/ftweb-status/). Gebruik het /wp-json/-pad, niet ?rest_route= (robots-matching).
 
 ## Afspraken
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.
