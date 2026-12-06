@@ -592,7 +592,8 @@ class FTWS_Hub {
 				continue;
 			}
 			foreach ( isset( $r['report']['plugins'] ) ? (array) $r['report']['plugins'] : array() as $p ) {
-				if ( ! empty( $p['own'] ) && version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '<' ) ) {
+				// FTWeb Site Status zelf wordt al apart gemeld ("is verouderd (hub: …)").
+				if ( ! empty( $p['own'] ) && 'ftweb-site-status' !== $p['slug'] && version_compare( $p['version'], $newest[ $p['slug'] ]['version'], '<' ) ) {
 					$results[ $url ]['flags'][] = array(
 						'level' => 'orange',
 						'text'  => 'Eigen plugin verouderd: ' . $p['name'] . ' ' . $p['version'] . ' (nieuwste in gebruik: ' . $newest[ $p['slug'] ]['version'] . ')',

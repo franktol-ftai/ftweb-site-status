@@ -380,6 +380,19 @@
 		return el('span', { title: page || '', text: privacyText(r) });
 	}
 
+	/** Eén privacyregel, met dezelfde waarden als de kolommen (eigen invoer, anders wat er gevonden is). */
+	function privacyLine(r) {
+		var d = r.privacy_detect || {};
+		var parts = [
+			'Cookies: ' + (cookiesText(r) || 'onbekend'),
+			'Privacypagina: ' + (privacyText(r) || 'niet gevonden'),
+			'Verwerkersovereenkomst: ' + (r.avg || 'onbekend')
+		];
+		var line = el('div', { class: 'ftws-privacy' }, [el('strong', { text: 'Privacy  ' }), parts.join(' · ')]);
+		if (d.tracking && d.tracking.length) { line.appendChild(el('span', { class: 'ftws-muted', text: '  (tracking gevonden: ' + d.tracking.join(', ') + ')' })); }
+		return line;
+	}
+
 	function mailLinks(emails) {
 		var span = el('span');
 		String(emails || '').split(/\s*,\s*/).filter(Boolean).forEach(function (e, i) {
@@ -485,11 +498,7 @@
 		var card = clientCard(r.klantnr);
 		if (card) { top.appendChild(card); }
 		wrap.appendChild(top);
-		wrap.appendChild(el('div', { class: 'ftws-privacy' }, [
-			el('strong', { text: 'Privacy: ' }),
-			'cookies ' + (r.cookies || '?') + ' · privacypagina ' + (r.privacy || '?') + ' · verwerkersovereenkomst ' + (r.avg || '?'),
-			r.privacy_detect ? el('span', { class: 'ftws-muted', text: '  (gevonden op de site: ' + detectText(r.privacy_detect) + ')' }) : null
-		]));
+		wrap.appendChild(privacyLine(r));
 		wrap.appendChild(notesBlock(r.id));
 		if (r.error) { return wrap; }
 		appendSiteTech(wrap, r);
@@ -802,11 +811,7 @@
 		if (card) { top.appendChild(card); }
 		wrap.appendChild(top);
 		if (r.site) {
-			wrap.appendChild(el('div', { class: 'ftws-privacy' }, [
-				el('strong', { text: 'Privacy: ' }),
-				'cookies ' + (r.cookies || '?') + ' · privacypagina ' + (r.privacy || '?') + ' · verwerkersovereenkomst ' + (r.avg || '?'),
-				r.privacy_detect ? el('span', { class: 'ftws-muted', text: '  (gevonden op de site: ' + detectText(r.privacy_detect) + ')' }) : null
-			]));
+			wrap.appendChild(privacyLine(r));
 		}
 		wrap.appendChild(notesBlock(r.id));
 		if (r.dom) { wrap.appendChild(domainBlock(r.dom, r.aliases)); }
