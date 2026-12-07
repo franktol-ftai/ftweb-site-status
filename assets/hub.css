@@ -197,7 +197,7 @@
 
 /* 1.4.0: koppeling met ftweb.nl */
 .ftws .ftws-chip-cream { background: var(--ftws-cream, #FFF7E9); border-color: var(--ftws-cream-line, #F2E2C4); color: #7A5A1E; }
-.ftws .ftws-subrow .ftws-preset { grid-column: 1 / -1; max-width: 420px; }
+.ftws-subblock .ftws-preset { display: block; width: 100%; max-width: 420px; margin: 4px 0 6px; }
 .ftws .ftws-card-cancelled { border-left-color: #C3C8D6; background: #FAFBFD; opacity: .85; }
 .ftws .ftws-card-cancelled .ftws-name { color: var(--ftws-muted); }
 .ftws .ftws-status-cancelled { background: #EEF0F5; color: var(--ftws-muted); }

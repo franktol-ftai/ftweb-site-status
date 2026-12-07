@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+### Opgelost
+- Abonnement toevoegen: de keuzelijst met je prijzen staat nu boven de regel, zodat de velden weer onder de juiste kopjes staan
+
 ## 1.5.0
 ### Nieuw
 - Dashboard op de voorkant, over het hele scherm, op een geheim adres (Instellingen > Dashboard op de voorkant)

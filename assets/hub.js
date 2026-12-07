@@ -1125,21 +1125,23 @@
 			var del = el('button', { type: 'button', class: 'ftws-ico', title: 'Regel verwijderen', 'aria-label': 'Regel verwijderen' }, [el('span', { class: 'dashicons dashicons-no-alt' })]);
 			t.value = x.type; d.value = x.omschrijving || ''; b.value = x.bedrag ? String(x.bedrag).replace('.', ',') : ''; p.value = x.periode; st.value = x.start || '';
 			var line = el('div', { class: 'ftws-subrow' }, [t, d, b, p, st, del]);
+			var block = el('div', { class: 'ftws-subblock' });
 			if (presets.length && !x.omschrijving) {
-				var ps = el('select', { class: 'ftws-preset', title: 'Prijs van ftweb.nl' }, [el('option', { value: '', text: 'Kies uit je prijzen (ftweb.nl)…' })].concat(presets.map(function (q, i) { return el('option', { value: String(i), text: q.label + ' · ' + eur(q.maand) + ' p/m' }); })));
+				var ps = el('select', { class: 'ftws-preset', title: 'Prijs van ftweb.nl', 'aria-label': 'Kies uit je prijzen' }, [el('option', { value: '', text: 'Kies uit je prijzen (ftweb.nl)…' })].concat(presets.map(function (q, i) { return el('option', { value: String(i), text: q.label + ' · ' + eur(q.maand) + ' p/m' }); })));
 				ps.addEventListener('change', function () {
 					var q = presets[parseInt(ps.value, 10)];
 					if (!q) { return; }
 					t.value = q.type; d.value = q.label; b.value = String(q.maand).replace('.', ','); p.value = 'maand';
 					ps.remove(); upd();
 				});
-				line.insertBefore(ps, t);
+				block.appendChild(ps);
 			}
+			block.appendChild(line);
 			var r = { el: line, val: function () { return { type: t.value, omschrijving: d.value.trim(), bedrag: b.value.replace(/\s/g, '').replace(',', '.'), periode: p.value, start: st.value }; } };
 			[t, d, b, p, st].forEach(function (i) { i.addEventListener('input', upd); i.addEventListener('change', upd); });
-			del.addEventListener('click', function () { line.remove(); rows = rows.filter(function (q) { return q !== r; }); upd(); });
+			del.addEventListener('click', function () { block.remove(); rows = rows.filter(function (q) { return q !== r; }); upd(); });
 			rows.push(r);
-			rowsBox.appendChild(line);
+			rowsBox.appendChild(block);
 			upd();
 		}
 		(list || []).forEach(addRow);
