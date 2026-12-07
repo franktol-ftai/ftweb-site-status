@@ -100,6 +100,7 @@ class FTWS_Admin {
 			FTWS_Uptime::OPT_STATE,
 			FTWS_CRM::OPT_NOTES,
 			FTWS_CRM::OPT_CLIENTS,
+			FTWS_CRM::OPT_SUBS,
 		);
 		foreach ( $opts as $o ) {
 			delete_option( $o );
@@ -169,6 +170,7 @@ class FTWS_Admin {
 			'domains'      => $domains ? array_values( self::domain_rows( $domains ) ) : array(),
 			'domainsTime'  => ! empty( $domains['generated_at'] ) ? wp_date( 'j M Y H:i', $domains['generated_at'] ) : '',
 			'notes'        => FTWS_CRM::notes(),
+			'subs'         => (object) FTWS_CRM::subs(),
 			'clients'      => FTWS_CRM::clients(),
 			'uptimeTime'   => FTWS_Uptime::state()['checked_at'] ? wp_date( 'j M H:i', FTWS_Uptime::state()['checked_at'] ) : '',
 			'incidents'    => array_slice( FTWS_Uptime::state()['incidents'], 0, 30 ),
@@ -515,13 +517,14 @@ class FTWS_Admin {
 			$tab = 'overzicht'; // oude tabbladen (tot 1.1.x)
 		}
 		$tabs = array(
-			'overzicht'    => 'Overzicht',
+			'overzicht'    => 'Domeinen & websites',
 			'klanten'      => 'Klanten',
+			'abonnementen' => 'Abonnementen',
 			'instellingen' => 'Instellingen',
 		);
 		?>
 		<div class="wrap ftws">
-			<h1>FTWeb Status</h1>
+			<h1 class="ftws-h1"><span class="ftws-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>FTWeb Status</h1>
 			<?php self::notice(); ?>
 			<nav class="nav-tab-wrapper">
 				<?php foreach ( $tabs as $k => $label ) : ?>
@@ -530,6 +533,7 @@ class FTWS_Admin {
 			</nav>
 
 			<?php if ( 'overzicht' === $tab ) : ?>
+				<div id="ftws-stats" class="ftws-tiles"></div>
 				<div class="ftws-bar">
 					<span id="ftws-overview-time" class="ftws-muted"></span>
 					<?php self::button( 'refresh_sites', 'Websites controleren', 'button button-primary', 'overzicht' ); ?>
@@ -550,6 +554,9 @@ class FTWS_Admin {
 						<p><button class="button button-primary">Domeinen toevoegen</button></p>
 					</form>
 				</details>
+			<?php elseif ( 'abonnementen' === $tab ) : ?>
+				<p class="ftws-muted">Alle abonnementen (excl. btw). Toevoegen of wijzigen doe je via Bewerken bij een website of domein.</p>
+				<div id="ftws-subscriptions"></div>
 			<?php elseif ( 'klanten' === $tab ) : ?>
 				<?php self::render_clients(); ?>
 			<?php else : ?>

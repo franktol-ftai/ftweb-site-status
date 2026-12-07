@@ -138,9 +138,11 @@
 			var c = counts(rows);
 			summary.textContent = '';
 			summary.appendChild(el('span', { text: rows.length + ' van ' + cfg.rows.length + ' ' + cfg.noun }));
-			['red', 'orange', 'green'].forEach(function (l) {
-				summary.appendChild(el('span', { class: 'ftws-count' }, [dot(l), ' ' + c[l]]));
-			});
+			if (!cfg.noLevels) {
+				['red', 'orange', 'green'].forEach(function (l) {
+					summary.appendChild(el('span', { class: 'ftws-count' }, [dot(l), ' ' + c[l]]));
+				});
+			}
 
 			tbody.textContent = '';
 			if (!rows.length) {
@@ -153,13 +155,14 @@
 					var v = c.render(r);
 					tr.appendChild(el('td', { class: c.cls || '' }, [typeof v === 'string' || typeof v === 'number' ? String(v) : v]));
 				});
+				tbody.appendChild(tr);
+				if (!cfg.detail) { return; }
 				var detail = el('tr', { class: 'ftws-detail', hidden: 'hidden' }, [el('td', { colspan: cfg.columns.length }, [cfg.detail(r)])]);
 				tr.addEventListener('click', function (e) {
 					if (e.target.closest('a, button')) { return; }
 					if (detail.hasAttribute('hidden')) { detail.removeAttribute('hidden'); tr.classList.add('open'); }
 					else { detail.setAttribute('hidden', 'hidden'); tr.classList.remove('open'); }
 				});
-				tbody.appendChild(tr);
 				tbody.appendChild(detail);
 			});
 		}
@@ -341,7 +344,7 @@
 	function clientCard(nr) {
 		var c = nr && D.clients ? D.clients[nr] : null;
 		if (!c) { return null; }
-		var box = el('div', { class: 'ftws-card' }, [el('h4', { text: 'Klant ' + c.nr + ': ' + c.naam })]);
+		var box = el('div', { class: 'ftws-clientcard' }, [el('h4', { text: 'Klant ' + c.nr + ': ' + c.naam })]);
 		var lines = [];
 		if (c.contact) { lines.push(el('div', { text: c.contact })); }
 		if (c.email) { lines.push(el('div', {}, [mailLinks(c.email)])); }
@@ -609,17 +612,6 @@
 		return box;
 	}
 
-	function overviewDomainCell(r) {
-		var url = r.site ? r.site.url : 'https://' + r.domain;
-		var span = el('span', { class: 'ftws-site' }, [el('a', { href: url, target: '_blank', rel: 'noopener', text: r.domain })]);
-		if (r.kind === 'static') { span.appendChild(el('span', { class: 'ftws-badge', text: 'statisch' })); }
-		if (r.kind === 'redirect' && r.dom.redirect) { span.appendChild(el('span', { class: 'ftws-muted', text: '→ ' + r.dom.redirect })); }
-		if (r.aliases.length) {
-			span.appendChild(el('span', { class: 'ftws-badge', title: 'Verwijzen hierheen: ' + r.aliases.map(function (a) { return a.domain; }).join(', '), text: '+' + r.aliases.length + ' domein' + (r.aliases.length > 1 ? 'en' : '') }));
-		}
-		return span;
-	}
-
 	function domainBlock(d, aliases) {
 		var box = el('div', {});
 		box.appendChild(el('h4', { text: 'Domein & mail' }));
@@ -640,83 +632,288 @@
 		return box;
 	}
 
-	function overviewDetail(r) {
-		var wrap = el('div', { class: 'ftws-detail-inner' });
-		var top = el('div', { class: 'ftws-top' });
-		top.appendChild(el('div', {}, [el('h4', { text: 'Signalen' }), flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')]));
-		var card = clientCard(r.klantnr);
-		if (card) { top.appendChild(card); }
-		wrap.appendChild(top);
+	/* Kaartweergave (1.3.0) ------------------------------------------- */
+
+	var STATUS_TXT = { red: 'actie nodig', orange: 'opletten', green: 'gezond' };
+
+	function chip(text, cls, title) { return el('span', { class: 'ftws-chip' + (cls ? ' ' + cls : ''), text: text, title: title || '' }); }
+
+	function cardChips(r) {
+		var c = [];
 		if (r.site) {
-			wrap.appendChild(privacyLine(r));
+			c.push(chip(r.kind === 'static' ? 'Statisch' : 'WordPress · ' + r.builder));
+		} else {
+			c.push(chip(KIND_LABEL[r.kind], 'ftws-chip-quiet'));
 		}
-		wrap.appendChild(notesBlock(r.id));
-		if (r.dom) { wrap.appendChild(domainBlock(r.dom, r.aliases)); }
+		if (r.hosting && r.hosting !== 'Onbekend') { c.push(chip(r.hosting)); }
+		if (r.php) { c.push(chip('PHP ' + r.php, 'ftws-chip-mono')); }
+		if (r.wp) { c.push(chip('WP ' + r.wp, 'ftws-chip-mono')); }
+		var ck = r.site ? cookiesText(r) : '';
+		if (ck) { c.push(chip(ck, 'ftws-chip-ok', 'Cookies')); }
+		if (r.site && privacyText(r) === 'ja') { c.push(chip('Privacy ja', 'ftws-chip-ok')); }
+		if (r.site && r.privacy === 'nee') { c.push(chip('Geen privacypagina', 'ftws-chip-salmon')); }
+		if (r.site && r.avg === 'nee') { c.push(chip('Verwerkersovk. ontbreekt', 'ftws-chip-salmon')); }
+		if (r.uptime && !r.uptime.up) { c.push(chip('plat sinds ' + fmtDateTime(r.uptime.since), 'ftws-chip-bad')); }
+		return el('div', { class: 'ftws-chips' }, c);
+	}
+
+	function cardMeta(r) {
+		var parts = [];
+		var m = el('div', { class: 'ftws-meta' });
+		if (r.klant) { m.appendChild(el('strong', { text: r.klant })); if (r.klantnr) { m.appendChild(document.createTextNode(' #' + r.klantnr)); } }
+		if (r.dom && r.dom.ns && r.dom.ns[0]) { parts.push(r.dom.ns[0]); }
+		if (r.dom && r.dom.mail) { parts.push('mail ' + r.dom.mail); }
+		if (r.dom && typeof r.dom.expires === 'number') { parts.push('domein verloopt over ' + r.dom.expires + ' d'); }
+		if (r.uptime && r.uptime.up) { parts.push('online'); }
+		if (parts.length) { m.appendChild(document.createTextNode((r.klant ? ' · ' : '') + parts.join(' · '))); }
+		return m;
+	}
+
+	function cardMoney(r) {
+		var list = r.subs;
+		if (!list.length) { return null; }
+		return el('div', { class: 'ftws-money' }, list.map(function (x) { return el('span', { class: 'ftws-subchip', text: subLabel(x) }); }));
+	}
+
+	function editFor(r) { return function () { if (r.site && r.site.id !== D.hubId) { openSiteForm(r.site); } else { openDomainForm(r.domain); } }; }
+
+	function subsBox(r) {
+		var box = el('div', { class: 'ftws-box ftws-box-salmon' }, [el('h4', { text: 'Abonnementen' })]);
+		if (!r.subs.length) {
+			box.appendChild(el('p', { class: 'ftws-muted', text: 'Nog geen abonnementen ingevuld.' }));
+		} else {
+			box.appendChild(kv(r.subs.map(function (x) {
+				return [x.omschrijving || TYPE_LABEL[x.type], eur(parseFloat(x.bedrag) || 0) + ' ' + PERIOD_SHORT[x.periode] + (x.start ? ' · sinds ' + x.start.split('-').reverse().join('-') : '')];
+			})));
+			box.appendChild(el('p', { class: 'ftws-subtotal' }, [el('strong', { text: 'Totaal ' + eur(subsMonthly(r.subs)) + ' per maand' }), el('span', { class: 'ftws-muted', text: ' (excl. btw)' })]));
+		}
+		if (!(r.site && r.site.id === D.hubId)) {
+			box.appendChild(el('button', { type: 'button', class: 'button-link ftws-add', text: r.subs.length ? 'Abonnementen bewerken' : '+ Abonnement toevoegen', onclick: editFor(r) }));
+		}
+		return box;
+	}
+
+	function cardDetail(r) {
+		var wrap = el('div', { class: 'ftws-card-detail' });
+		var left = el('div'), right = el('div');
+		left.appendChild(el('div', { class: 'ftws-box' }, [el('h4', { text: 'Signalen' }), flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')]));
+		if (r.site) { left.appendChild(privacyLine(r)); }
+		if (r.dom) { left.appendChild(el('div', { class: 'ftws-box' }, [domainBlock(r.dom, r.aliases)])); }
+		var card = clientCard(r.klantnr);
+		if (card) { card.classList.add('ftws-box', 'ftws-box-cream'); right.appendChild(card); }
+		right.appendChild(subsBox(r));
+		right.appendChild(el('div', { class: 'ftws-box' }, [notesBlock(r.id)]));
+		wrap.appendChild(el('div', { class: 'ftws-detail-grid' }, [left, right]));
 		if (r.site && !r.site.error) {
-			wrap.appendChild(el('h4', { class: 'ftws-section', text: 'Website' }));
-			appendSiteTech(wrap, r.site);
+			var tech = el('div', { class: 'ftws-box ftws-box-wide' }, [el('h4', { text: 'Website' })]);
+			appendSiteTech(tech, r.site);
+			wrap.appendChild(tech);
 		}
 		return wrap;
 	}
 
-	function overviewView(root) {
+	function buildCard(r) {
+		var detail = null;
+		var more = el('button', { type: 'button', class: 'button-link ftws-more', text: 'Details ▾' });
+		var right = el('div', { class: 'ftws-card-right' }, [
+			el('span', { class: 'ftws-status ftws-status-' + r.level, text: STATUS_TXT[r.level] }),
+			flagSummary(r),
+			overviewActions(r),
+			more
+		]);
+		var url = r.site ? r.site.url : 'https://' + r.domain;
+		var title = el('div', { class: 'ftws-card-title' }, [el('a', { class: 'ftws-name', href: url, target: '_blank', rel: 'noopener', text: r.domain })]);
+		if (r.kind === 'redirect' && r.dom && r.dom.redirect) { title.appendChild(el('span', { class: 'ftws-muted', text: '→ ' + r.dom.redirect })); }
+		if (r.aliases.length) { title.appendChild(chip('+' + r.aliases.length + ' domein' + (r.aliases.length > 1 ? 'en' : ''), '', 'Verwijzen hierheen: ' + r.aliases.map(function (a) { return a.domain; }).join(', '))); }
+		var mid = el('div', { class: 'ftws-card-main' }, [title, cardChips(r), cardMeta(r), cardMoney(r)]);
+		var c = el('div', { class: 'ftws-card ftws-card-' + r.level }, [dot(r.level), mid, right]);
+		function toggle() {
+			if (!detail) { detail = cardDetail(r); c.appendChild(detail); more.textContent = 'Details ▴'; c.classList.add('open'); return; }
+			var hidden = detail.hasAttribute('hidden');
+			if (hidden) { detail.removeAttribute('hidden'); more.textContent = 'Details ▴'; c.classList.add('open'); } else { detail.setAttribute('hidden', 'hidden'); more.textContent = 'Details ▾'; c.classList.remove('open'); }
+		}
+		c.addEventListener('click', function (e) {
+			if (e.target.closest('a, button, input, select, textarea, label, .ftws-card-detail')) { if (e.target === more) { toggle(); } return; }
+			toggle();
+		});
+		return c;
+	}
+
+	function statsTiles(root, rows) {
+		var sites = rows.filter(function (r) { return r.site; }).length;
+		var red = rows.filter(function (r) { return r.level === 'red'; }).length;
+		var orange = rows.filter(function (r) { return r.level === 'orange'; }).length;
+		var mrr = 0;
+		Object.keys(D.subs || {}).forEach(function (d) { mrr += subsMonthly(D.subs[d]); });
+		[[String(sites), 'websites gekoppeld', ''], [String(red), 'vragen direct aandacht', 'ftws-t-red'], [String(orange), 'opletten', 'ftws-t-orange'], [eur(mrr), 'abonnementen per maand (excl. btw)', 'ftws-tile-cream']].forEach(function (t) {
+			root.appendChild(el('div', { class: 'ftws-tile ' + t[2] }, [el('b', { text: t[0] }), el('span', { text: t[1] })]));
+		});
+	}
+
+	function cardsView(root) {
 		var rows = buildOverviewRows();
+		rows.forEach(function (r) { r.subs = subsFor(r.domain); r.mrr = subsMonthly(r.subs); });
+		var stats = document.getElementById('ftws-stats');
+		if (stats) { statsTiles(stats, rows); }
 		var t = document.getElementById('ftws-overview-time');
 		if (t) { t.textContent = (D.sitesTime ? 'Websites: ' + D.sitesTime : '') + (D.domainsTime ? ' · Domeinen: ' + D.domainsTime : ''); }
+
+		var state = { kind: 'site', sort: 'urgentie' };
+		var KINDS = [['site', 'Websites'], ['redirect', 'Doorverwijzingen'], ['web', 'Niet gekoppeld'], ['mail', 'Alleen mail'], ['parked', 'Geparkeerd'], ['all', 'Alle']];
+		function kindTest(r, k) { return k === 'all' ? true : k === 'site' ? !!r.site : r.kind === k; }
 		var CATS = { updates: 'Updates', php: 'PHP', ssl: 'SSL', beveiliging: 'Beveiliging', mail: 'Mail', dns: 'DNS', web: 'Website', domein: 'Domein verloopt', licentie: 'Licenties', eigen: 'Eigen plugins', techniek: 'Techniek', privacy: 'Privacy', activiteit: 'Slapende sites', bereik: 'Niet bereikbaar' };
+		var SELECTS = [
+			['level', 'Status', [['red', 'Rood'], ['orange', 'Oranje'], ['green', 'Groen'], ['action', 'Rood + oranje']], function (r, v) { return v === 'action' ? r.level !== 'green' : r.level === v; }],
+			['hosting', 'Hosting', uniq(rows.map(function (r) { return r.hosting; })).map(function (x) { return [x, x]; }), function (r, v) { return r.hosting === v; }],
+			['builder', 'Builder', uniq([].concat.apply([], rows.map(function (r) { return r.builders; }))).map(function (x) { return [x, x]; }), function (r, v) { return r.builders.indexOf(v) !== -1; }],
+			['php', 'PHP', uniq(rows.map(function (r) { return r.php_minor; })).map(function (x) { return [x, x]; }), function (r, v) { return r.php_minor === v; }],
+			['klant', 'Klant', uniq(rows.map(function (r) { return r.klant; })).map(function (x) { return [x, x]; }), function (r, v) { return r.klant === v; }],
+			['contract', 'Onderhoudscontract', [['ja', 'ja'], ['nee', 'nee']], function (r, v) { return r.contract === v; }],
+			['sub', 'Abonnement', SUB_TYPES.map(function (o) { return [o.value, o.label]; }).concat([['none', 'Geen abonnement']]), function (r, v) { return v === 'none' ? !r.subs.length : r.subs.some(function (x) { return x.type === v; }); }],
+			['cat', 'Signaal', Object.keys(CATS).map(function (k) { return [k, CATS[k]]; }), function (r, v) { return r.flags.some(function (f) { return f.cat === v; }); }]
+		];
+		var SORTS = [['urgentie', 'Sorteren: urgentie'], ['gezondheid', 'Gezondheid laag-hoog'], ['domein', 'Domein A-Z'], ['klant', 'Klant A-Z'], ['klantnr', 'Klantnummer'], ['omzet', 'Omzet hoog-laag']];
+
+		var panel = el('div', { class: 'ftws-filterpanel' });
+		var search = el('input', { type: 'search', class: 'ftws-search', placeholder: 'Zoek domein, klant of klantnummer…' });
+		var plugin = el('input', { type: 'search', class: 'ftws-search ftws-search-small', placeholder: 'Plugin bevat…' });
+		search.addEventListener('input', function () { state.q = search.value.trim().toLowerCase(); render(); });
+		plugin.addEventListener('input', function () { state.plugin = plugin.value.trim().toLowerCase(); render(); });
+		var pills = el('div', { class: 'ftws-pills' });
+		var selRow = el('div', { class: 'ftws-selects' });
+		SELECTS.forEach(function (d) {
+			var sel = el('select', { 'aria-label': d[1] }, [el('option', { value: '', text: d[1] + ': alle' })].concat(d[2].map(function (o) { return el('option', { value: o[0], text: o[1] }); })));
+			sel.addEventListener('change', function () { state[d[0]] = sel.value; render(); });
+			selRow.appendChild(sel);
+		});
+		var sortSel = el('select', { 'aria-label': 'Sorteren' }, SORTS.map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+		sortSel.addEventListener('change', function () { state.sort = sortSel.value; render(); });
+		selRow.appendChild(sortSel);
+		var reset = el('button', { type: 'button', class: 'button', text: 'Wis filters' });
+		reset.addEventListener('click', function () { var k = state.kind; state = { kind: k, sort: 'urgentie' }; panel.querySelectorAll('select, input').forEach(function (i) { i.value = i === sortSel ? 'urgentie' : ''; }); render(); });
+		var csv = el('button', { type: 'button', class: 'button', text: 'Exporteer CSV' });
+		csv.addEventListener('click', function () { exportCsv(current(), { file: 'ftweb-overzicht', csv: CSV_COLS }); });
+		panel.appendChild(el('div', { class: 'ftws-searchrow' }, [search, plugin, reset, csv]));
+		panel.appendChild(pills);
+		panel.appendChild(selRow);
+		var summary = el('div', { class: 'ftws-summary' });
+		var list = el('div', { class: 'ftws-cards' });
+		root.appendChild(panel); root.appendChild(summary); root.appendChild(list);
+
+		function base(kindOverride) {
+			return rows.filter(function (r) {
+				if (!kindTest(r, kindOverride || state.kind)) { return false; }
+				if (state.q && (r.domain + ' ' + r.aliases.map(function (a) { return a.domain; }).join(' ') + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(state.q) === -1) { return false; }
+				if (state.plugin && !r.plugins.some(function (p) { return (p.slug + ' ' + p.name).toLowerCase().indexOf(state.plugin) !== -1; })) { return false; }
+				return SELECTS.every(function (d) { return !state[d[0]] || d[3](r, state[d[0]]); });
+			});
+		}
+		function current() {
+			var out = base();
+			var by = {
+				urgentie: function (a, b) { return (LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]) || (healthScore(a) - healthScore(b)) || a.domain.localeCompare(b.domain); },
+				gezondheid: function (a, b) { return healthScore(a) - healthScore(b); },
+				domein: function (a, b) { return a.domain.localeCompare(b.domain); },
+				klant: function (a, b) { return (a.klant || '~').localeCompare(b.klant || '~', 'nl'); },
+				klantnr: function (a, b) { return String(a.klantnr || '~').localeCompare(String(b.klantnr || '~'), 'nl', { numeric: true }); },
+				omzet: function (a, b) { return b.mrr - a.mrr; }
+			}[state.sort];
+			return out.sort(by);
+		}
+		function render() {
+			pills.textContent = '';
+			KINDS.forEach(function (k) {
+				var n = base(k[0]).length;
+				var p = el('button', { type: 'button', class: 'ftws-pill' + (state.kind === k[0] ? ' on' : '') }, [k[1] + ' ', el('em', { text: String(n) })]);
+				p.addEventListener('click', function () { state.kind = k[0]; render(); });
+				pills.appendChild(p);
+			});
+			var out = current();
+			var cnt = { red: 0, orange: 0, green: 0 };
+			out.forEach(function (r) { cnt[r.level]++; });
+			summary.textContent = '';
+			summary.appendChild(el('span', { text: out.length + ' van ' + rows.length + ' domeinen' }));
+			['red', 'orange', 'green'].forEach(function (l) { summary.appendChild(el('span', { class: 'ftws-count' }, [dot(l), ' ' + cnt[l]])); });
+			var mrr = out.reduce(function (a, r) { return a + r.mrr; }, 0);
+			if (mrr) { summary.appendChild(el('span', { class: 'ftws-muted', text: eur(mrr) + ' per maand in deze selectie' })); }
+			list.textContent = '';
+			if (!out.length) { list.appendChild(el('div', { class: 'ftws-empty', text: rows.length ? 'Geen resultaten met deze filters.' : 'Nog geen gegevens. Voeg een website of domein toe.' })); return; }
+			out.forEach(function (r) { list.appendChild(buildCard(r)); });
+		}
+		render();
+	}
+
+	var CSV_COLS = [
+		{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
+		{ label: 'Gezondheid', value: function (r) { return healthScore(r); } },
+		{ label: 'Domein', value: function (r) { return r.domain; } },
+		{ label: 'Soort', value: function (r) { return KIND_LABEL[r.kind]; } },
+		{ label: 'Verwijzen hierheen', value: function (r) { return r.aliases.map(function (a) { return a.domain; }).join(', '); } },
+		{ label: 'Klant', value: function (r) { return r.klant; } },
+		{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
+		{ label: 'Onderhoudscontract', value: function (r) { return r.contract; } },
+		{ label: 'Hosting', value: function (r) { return r.hosting; } },
+		{ label: 'Builder', value: function (r) { return r.site ? r.builder : ''; } },
+		{ label: 'PHP', value: function (r) { return r.php; } },
+		{ label: 'WordPress', value: function (r) { return r.wp; } },
+		{ label: 'Mail', value: function (r) { return r.mail; } },
+		{ label: 'Abonnementen', value: function (r) { return r.subs.map(subLabel).join(' / '); } },
+		{ label: 'Per maand (excl. btw)', value: function (r) { return r.mrr ? r.mrr.toFixed(2).replace('.', ',') : ''; } },
+		{ label: 'Signalen', value: function (r) { return r.flags.map(function (f) { return LEVEL_LABEL[f.level] + ': ' + f.text; }).join(' / '); } }
+	];
+
+	/* Tabblad Abonnementen ------------------------------------------- */
+
+	function subsView(root) {
+		var rows = buildOverviewRows();
+		var byDomain = {};
+		rows.forEach(function (r) { byDomain[r.domain] = r; r.aliases.forEach(function (a) { byDomain[a.domain] = r; }); });
+		var lines = [];
+		Object.keys(D.subs || {}).forEach(function (domain) {
+			var r = byDomain[domain] || { domain: domain, klant: '', klantnr: '', site: null };
+			(D.subs[domain] || []).forEach(function (x) { lines.push({ domain: domain, row: r, sub: x, pm: perMonth(x) }); });
+		});
+		var tiles = el('div', { class: 'ftws-tiles' });
+		var total = lines.reduce(function (a, l) { return a + l.pm; }, 0);
+		tiles.appendChild(el('div', { class: 'ftws-tile ftws-tile-cream' }, [el('b', { text: eur(total) }), el('span', { text: 'totaal per maand (excl. btw) · ' + eur(total * 12) + ' per jaar' })]));
+		SUB_TYPES.forEach(function (o) {
+			var sum = lines.filter(function (l) { return l.sub.type === o.value; }).reduce(function (a, l) { return a + l.pm; }, 0);
+			tiles.appendChild(el('div', { class: 'ftws-tile' }, [el('b', { text: eur(sum) }), el('span', { text: o.label + ' per maand' })]));
+		});
+		root.appendChild(tiles);
+		if (!lines.length) { root.appendChild(el('div', { class: 'ftws-empty', text: 'Nog geen abonnementen. Voeg ze toe via Bewerken bij een website of domein in het Overzicht.' })); return; }
 		buildView(root, {
-			rows: rows,
-			noun: 'domeinen',
-			file: 'ftweb-overzicht',
+			rows: lines.map(function (l) { return { level: 'green', l: l }; }),
+			noun: 'abonnementen',
+			file: 'ftweb-abonnementen',
 			filters: [
-				{ key: 'level', label: 'Status', type: 'select', options: [{ value: 'red', label: 'Rood' }, { value: 'orange', label: 'Oranje' }, { value: 'green', label: 'Groen' }, { value: 'action', label: 'Rood + oranje' }],
-					test: function (r, v) { return v === 'action' ? r.level !== 'green' : r.level === v; } },
-				{ key: 'kind', label: 'Soort', type: 'select', options: [{ value: 'site', label: 'Websites' }, { value: 'redirect', label: 'Doorverwijzingen' }, { value: 'web', label: 'Niet gekoppeld' }, { value: 'mail', label: 'Alleen mail' }, { value: 'parked', label: 'Geparkeerd' }],
-					test: function (r, v) { return v === 'site' ? !!r.site : r.kind === v; } },
-				{ key: 'hosting', label: 'Hosting', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.hosting; })); }, test: function (r, v) { return r.hosting === v; } },
-				{ key: 'builder', label: 'Builder', type: 'select', options: function (rs) { return uniq([].concat.apply([], rs.map(function (r) { return r.builders; }))); }, test: function (r, v) { return r.builders.indexOf(v) !== -1; } },
-				{ key: 'php', label: 'PHP', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.php_minor; })); }, test: function (r, v) { return r.php_minor === v; } },
-				{ key: 'klant', label: 'Klant', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.klant; })); }, test: function (r, v) { return r.klant === v; } },
-				{ key: 'contract', label: 'Contract', type: 'select', options: ['ja', 'nee'], test: function (r, v) { return r.contract === v; } },
-				{ key: 'mail', label: 'Mail', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.mail || 'geen'; })); }, test: function (r, v) { return (r.mail || 'geen') === v; } },
-				{ key: 'cat', label: 'Signaal', type: 'select', options: Object.keys(CATS).map(function (k) { return { value: k, label: CATS[k] }; }), test: function (r, v) { return r.flags.some(function (f) { return f.cat === v; }); } },
-				{ key: 'plugin', label: 'Plugin bevat…', type: 'text', test: function (r, v) { return r.plugins.some(function (p) { return (p.slug + ' ' + p.name).toLowerCase().indexOf(v) !== -1; }); } },
-				{ key: 'q', label: 'Zoek domein of klant…', type: 'text', test: function (r, v) { return (r.domain + ' ' + r.aliases.map(function (a) { return a.domain; }).join(' ') + ' ' + r.klant + ' ' + r.klantnr).toLowerCase().indexOf(v) !== -1; } }
+				{ key: 'type', label: 'Type', type: 'select', options: SUB_TYPES, test: function (r, v) { return r.l.sub.type === v; } },
+				{ key: 'periode', label: 'Periode', type: 'select', options: SUB_PERIODS, test: function (r, v) { return r.l.sub.periode === v; } },
+				{ key: 'klant', label: 'Klant', type: 'select', options: function (rs) { return uniq(rs.map(function (r) { return r.l.row.klant; })); }, test: function (r, v) { return r.l.row.klant === v; } },
+				{ key: 'q', label: 'Zoek domein of klant…', type: 'text', test: function (r, v) { return (r.l.domain + ' ' + r.l.row.klant + ' ' + r.l.row.klantnr + ' ' + r.l.sub.omschrijving).toLowerCase().indexOf(v) !== -1; } }
 			],
 			columns: [
-				{ label: '', render: function (r) { return dot(r.level); }, sort: function (r) { return LEVEL_ORDER[r.level]; } },
-				{ label: 'Online', render: uptimeCell, sort: function (r) { return r.uptime ? (r.uptime.up ? 1 : 0) : 2; } },
-				{ label: '', render: overviewActions, cls: 'ftws-col-act' },
-				{ label: 'Domein', render: overviewDomainCell, sort: function (r) { return r.domain; } },
-				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', title: r.klant, text: r.klant + (r.contract === 'ja' ? ' ✓' : '') }); }, sort: function (r) { return r.klant; }, cls: 'ftws-col-klant' },
-				{ label: 'Klantnr.', render: function (r) { return r.klantnr || ''; }, sort: function (r) { return r.klantnr; } },
-				{ label: 'Hosting', render: function (r) { return r.hosting; }, sort: function (r) { return r.hosting; } },
-				{ label: 'Soort', render: function (r) { return el('span', { class: r.site ? '' : 'ftws-muted', text: r.builder }); }, sort: function (r) { return KIND_ORDER[r.kind] + r.builder; } },
-				{ label: 'Cookies', render: function (r) { return r.site ? cookiesCell(r) : ''; }, sort: cookiesText },
-				{ label: 'Privacy', render: function (r) { return r.site ? privacyCell(r) : ''; }, sort: privacyText },
-				{ label: 'PHP', render: function (r) { return r.php; }, sort: function (r) { return r.php; } },
-				{ label: 'WP', render: function (r) { return r.wp; }, sort: function (r) { return r.wp; } },
-				{ label: 'Gezondheid', render: flagSummary, sort: function (r) { return 1000 + healthScore(r); } }
+				{ label: 'Klant', render: function (r) { return el('span', { class: 'ftws-trunc', text: r.l.row.klant || '-' }); }, sort: function (r) { return r.l.row.klant; }, cls: 'ftws-col-klant' },
+				{ label: 'Klantnr.', render: function (r) { return r.l.row.klantnr || ''; }, sort: function (r) { return r.l.row.klantnr; } },
+				{ label: 'Domein', render: function (r) { return r.l.domain; }, sort: function (r) { return r.l.domain; } },
+				{ label: 'Type', render: function (r) { return TYPE_LABEL[r.l.sub.type]; }, sort: function (r) { return r.l.sub.type; } },
+				{ label: 'Omschrijving', render: function (r) { return r.l.sub.omschrijving; }, sort: function (r) { return r.l.sub.omschrijving; } },
+				{ label: 'Bedrag', render: function (r) { return eur(parseFloat(r.l.sub.bedrag) || 0) + ' ' + PERIOD_SHORT[r.l.sub.periode]; }, sort: function (r) { return 100000 + (parseFloat(r.l.sub.bedrag) || 0); } },
+				{ label: 'Per maand', render: function (r) { return eur(r.l.pm); }, sort: function (r) { return 100000 + r.l.pm; } },
+				{ label: 'Sinds', render: function (r) { return r.l.sub.start ? r.l.sub.start.split('-').reverse().join('-') : ''; }, sort: function (r) { return r.l.sub.start; } },
+				{ label: '', render: function (r) { return iconBtn('dashicons-edit', 'Bewerken', { type: 'button', onclick: editFor(r.l.row) }); }, cls: 'ftws-col-act' }
 			],
-			detail: overviewDetail,
+			noLevels: true,
 			csv: [
-				{ label: 'Status', value: function (r) { return LEVEL_LABEL[r.level]; } },
-				{ label: 'Gezondheid', value: function (r) { return healthScore(r); } },
-				{ label: 'Domein', value: function (r) { return r.domain; } },
-				{ label: 'Soort', value: function (r) { return KIND_LABEL[r.kind]; } },
-				{ label: 'Verwijzen hierheen', value: function (r) { return r.aliases.map(function (a) { return a.domain; }).join(', '); } },
-				{ label: 'Klant', value: function (r) { return r.klant; } },
-				{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
-				{ label: 'Contract', value: function (r) { return r.contract; } },
-				{ label: 'Hosting', value: function (r) { return r.hosting; } },
-				{ label: 'Builder', value: function (r) { return r.site ? r.builder : ''; } },
-				{ label: 'PHP', value: function (r) { return r.php; } },
-				{ label: 'WordPress', value: function (r) { return r.wp; } },
-				{ label: 'Mail', value: function (r) { return r.mail; } },
-				{ label: 'SPF', value: function (r) { return r.dom ? r.dom.spf_raw.join(' | ') : ''; } },
-				{ label: 'DMARC', value: function (r) { return r.dom ? r.dom.dmarc : ''; } },
-				{ label: 'Verloopt (dagen)', value: function (r) { return r.dom ? r.dom.expires : ''; } },
-				{ label: 'Signalen', value: function (r) { return r.flags.map(function (f) { return LEVEL_LABEL[f.level] + ': ' + f.text; }).join(' / '); } }
+				{ label: 'Klant', value: function (r) { return r.l.row.klant; } },
+				{ label: 'Klantnummer', value: function (r) { return r.l.row.klantnr; } },
+				{ label: 'Domein', value: function (r) { return r.l.domain; } },
+				{ label: 'Type', value: function (r) { return TYPE_LABEL[r.l.sub.type]; } },
+				{ label: 'Omschrijving', value: function (r) { return r.l.sub.omschrijving; } },
+				{ label: 'Bedrag excl. btw', value: function (r) { return String(r.l.sub.bedrag).replace('.', ','); } },
+				{ label: 'Periode', value: function (r) { return r.l.sub.periode; } },
+				{ label: 'Per maand', value: function (r) { return r.l.pm.toFixed(2).replace('.', ','); } },
+				{ label: 'Startdatum', value: function (r) { return r.l.sub.start; } }
 			]
 		});
 	}
@@ -761,9 +958,16 @@
 		var box = el('div', { class: 'ftws-modal', role: 'dialog', 'aria-label': title });
 		var msg = el('div', { class: 'ftws-modal-msg' });
 		box.appendChild(el('h2', { text: title }));
+		var widgets = [];
 		sections.forEach(function (sec) {
-			var fs = el('fieldset', { class: 'ftws-fs' }, [el('legend', { text: sec.title })]);
+			var fs = el('fieldset', { class: 'ftws-fs' + (sec.cls ? ' ' + sec.cls : '') }, [el('legend', { text: sec.title })]);
 			if (sec.intro) { fs.appendChild(sec.intro); }
+			if (sec.widget) {
+				fs.appendChild(sec.widget.el);
+				widgets.push(sec.widget);
+				box.appendChild(fs);
+				return;
+			}
 			var grid = el('div', { class: 'ftws-form-grid' });
 			sec.fields.forEach(function (f) {
 				var input;
@@ -805,6 +1009,7 @@
 		save.addEventListener('click', function () {
 			var data = {};
 			Object.keys(inputs).forEach(function (k) { data[k] = inputs[k].value; });
+			widgets.forEach(function (w) { data[w.key] = JSON.stringify(w.value()); });
 			save.disabled = true;
 			save.textContent = 'Bezig…';
 			msg.textContent = '';
@@ -851,6 +1056,57 @@
 		return [{ value: '', label: 'Automatisch herkennen' }].concat((D.hostingOptions || []).map(function (h) { return { value: h, label: h }; }));
 	}
 
+	/* Abonnementen ---------------------------------------------------- */
+
+	var SUB_TYPES = [{ value: 'hosting', label: 'Hosting' }, { value: 'onderhoud', label: 'Onderhoud' }, { value: 'domein', label: 'Domein' }, { value: 'overig', label: 'Overig' }];
+	var SUB_PERIODS = [{ value: 'maand', label: 'per maand' }, { value: 'kwartaal', label: 'per kwartaal' }, { value: 'jaar', label: 'per jaar' }];
+	var PERIOD_SHORT = { maand: '/mnd', kwartaal: '/kw', jaar: '/jr' };
+	var TYPE_LABEL = { hosting: 'Hosting', onderhoud: 'Onderhoud', domein: 'Domein', overig: 'Overig' };
+
+	function subsFor(domain) { return ((D.subs || {})[domain] || []).slice(); }
+	function perMonth(sub) { var b = parseFloat(sub.bedrag) || 0; return sub.periode === 'jaar' ? b / 12 : sub.periode === 'kwartaal' ? b / 3 : b; }
+	function eur(n) { return '€ ' + (Math.round(n * 100) / 100).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+	function subsMonthly(list) { return list.reduce(function (a, x) { return a + perMonth(x); }, 0); }
+	function subLabel(x) { return (x.omschrijving || TYPE_LABEL[x.type]) + ' ' + eur(parseFloat(x.bedrag) || 0) + ' ' + PERIOD_SHORT[x.periode]; }
+
+	/** Herhaalbare regels voor abonnementen in een formulier. */
+	function subsEditor(list) {
+		var wrap = el('div', { class: 'ftws-subs' });
+		var head = el('div', { class: 'ftws-subrow ftws-subhead' }, ['Type', 'Omschrijving', 'Bedrag (excl.)', 'Periode', 'Startdatum', ''].map(function (t) { return el('span', { text: t }); }));
+		var rowsBox = el('div');
+		var total = el('div', { class: 'ftws-subtotal' });
+		var rows = [];
+		function upd() {
+			var sum = subsMonthly(rows.map(function (r) { return r.val(); }));
+			total.textContent = '';
+			total.appendChild(el('strong', { text: 'Totaal: ' + eur(sum) + ' per maand' }));
+			total.appendChild(el('span', { class: 'ftws-muted', text: '  (kwartaal- en jaarbedragen omgerekend, excl. btw)' }));
+		}
+		function addRow(x) {
+			x = x || { type: 'hosting', omschrijving: '', bedrag: '', periode: 'maand', start: '' };
+			var t = el('select', {}, SUB_TYPES.map(function (o) { return el('option', { value: o.value, text: o.label }); }));
+			var d = el('input', { type: 'text', placeholder: 'bijv. Hosting Plus' });
+			var b = el('input', { type: 'text', inputmode: 'decimal', placeholder: '0,00' });
+			var p = el('select', {}, SUB_PERIODS.map(function (o) { return el('option', { value: o.value, text: o.label }); }));
+			var st = el('input', { type: 'date' });
+			var del = el('button', { type: 'button', class: 'ftws-ico', title: 'Regel verwijderen', 'aria-label': 'Regel verwijderen' }, [el('span', { class: 'dashicons dashicons-no-alt' })]);
+			t.value = x.type; d.value = x.omschrijving || ''; b.value = x.bedrag ? String(x.bedrag).replace('.', ',') : ''; p.value = x.periode; st.value = x.start || '';
+			var line = el('div', { class: 'ftws-subrow' }, [t, d, b, p, st, del]);
+			var r = { el: line, val: function () { return { type: t.value, omschrijving: d.value.trim(), bedrag: b.value.replace(/\s/g, '').replace(',', '.'), periode: p.value, start: st.value }; } };
+			[t, d, b, p, st].forEach(function (i) { i.addEventListener('input', upd); i.addEventListener('change', upd); });
+			del.addEventListener('click', function () { line.remove(); rows = rows.filter(function (q) { return q !== r; }); upd(); });
+			rows.push(r);
+			rowsBox.appendChild(line);
+			upd();
+		}
+		(list || []).forEach(addRow);
+		var add = el('button', { type: 'button', class: 'button-link ftws-add', text: '+ Abonnement toevoegen' });
+		add.addEventListener('click', function () { addRow(null); });
+		wrap.appendChild(head); wrap.appendChild(rowsBox); wrap.appendChild(add); wrap.appendChild(total);
+		upd();
+		return { el: wrap, key: 'subs', value: function () { return rows.map(function (r) { return r.val(); }).filter(function (v) { return v.omschrijving || parseFloat(v.bedrag) > 0; }); } };
+	}
+
 	function openSiteForm(row) {
 		var cfg = null;
 		if (row) {
@@ -882,7 +1138,8 @@
 				{ key: 'cookies', label: 'Bevat cookies', options: [{ value: '', label: 'Onbekend' }, { value: 'ja', label: 'Ja' }, { value: 'nee', label: 'Nee' }, { value: 'cookiewall', label: 'Cookiewall' }] },
 				{ key: 'privacy', label: 'Privacypagina', options: YESNO }
 			] },
-			{ title: 'Klant', intro: el('p', { class: 'ftws-muted', text: 'Kies een bestaand klantnummer om de gegevens over te nemen. Wijzigingen gelden voor alle sites van deze klant.' }), fields: CLIENT_FIELDS }
+			{ title: 'Klant', intro: el('p', { class: 'ftws-muted', text: 'Kies een bestaand klantnummer om de gegevens over te nemen. Wijzigingen gelden voor alle sites van deze klant.' }), fields: CLIENT_FIELDS },
+			{ title: 'Abonnementen', cls: 'ftws-fs-cream', widget: subsEditor(row ? subsFor(row.host) : []) }
 		], values, function (data, fail) {
 			data.original = cfg ? cfg.url : '';
 			editorPost('ftws_site_save', data, function () { reloadTo('overzicht'); }, fail);
@@ -913,7 +1170,8 @@
 			{ title: 'Klant', fields: [
 				{ key: 'klantnummer', label: 'Klantnummer', list: 'ftws-client-list' },
 				{ key: 'naam', label: 'Klantnaam' }
-			] }
+			] },
+			{ title: 'Abonnementen', cls: 'ftws-fs-cream', widget: subsEditor(domain ? subsFor(domain) : []) }
 		], { domain: domain || '', klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : '') }, function (data, fail) {
 			data.original = cfg ? cfg.domain : '';
 			var cl = (D.clients || {})[data.klantnummer];
@@ -971,7 +1229,9 @@
 		var addClient = document.getElementById('ftws-add-client');
 		if (addClient) { addClient.addEventListener('click', function () { openClientForm(''); }); }
 		var ov = document.getElementById('ftws-overview');
-		if (ov) { overviewView(ov); }
+		if (ov) { cardsView(ov); }
+		var sb = document.getElementById('ftws-subscriptions');
+		if (sb) { subsView(sb); }
 		var cl = document.getElementById('ftws-clients');
 		if (cl) { clientsView(cl); }
 		var inc = document.getElementById('ftws-incidents');

@@ -139,6 +139,13 @@ class FTWS_Editor {
 		if ( $original && $oid !== $id ) {
 			FTWS_Hub::forget( $original );
 		}
+		if ( isset( $_POST['subs'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- guard() controleert de nonce.
+			FTWS_CRM::save_subs(
+				FTWS_Util::bare_host( FTWS_Static::base_url( $url ) ),
+				FTWS_CRM::clean_subs( wp_unslash( $_POST['subs'] ) ), // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput -- clean_subs schoont op.
+				$original ? FTWS_Util::bare_host( FTWS_Static::base_url( $original ) ) : ''
+			);
+		}
 		FTWS_Hub::refresh( $url ); // alleen deze site controleren
 		wp_send_json_success();
 	}
@@ -208,6 +215,9 @@ class FTWS_Editor {
 		update_option( FTWS_Domains::OPT_LIST, array_values( $list ), false );
 		if ( '' !== $nr && '' !== self::field( 'naam' ) ) {
 			self::save_client_from_post( $nr );
+		}
+		if ( isset( $_POST['subs'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- guard() controleert de nonce.
+			FTWS_CRM::save_subs( $d, FTWS_CRM::clean_subs( wp_unslash( $_POST['subs'] ) ), $old ); // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput
 		}
 		FTWS_Domains::schedule_background(); // nieuw of gewijzigd domein meteen laten controleren
 		wp_send_json_success();

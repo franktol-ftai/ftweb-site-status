@@ -10,6 +10,10 @@ class FTWS_CRM {
 
 	const OPT_NOTES   = 'ftweb_status_notes';
 	const OPT_CLIENTS = 'ftweb_status_clients';
+	const OPT_SUBS    = 'ftweb_status_subs';
+
+	const SUB_TYPES   = array( 'hosting', 'onderhoud', 'domein', 'overig' );
+	const SUB_PERIODS = array( 'maand', 'kwartaal', 'jaar' );
 	const NONCE       = 'ftws_notes';
 
 	public static function init() {
@@ -83,6 +87,58 @@ class FTWS_CRM {
 			update_option( self::OPT_NOTES, $all, false );
 		}
 		wp_send_json_success( isset( $all[ $site ] ) ? $all[ $site ] : array() );
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Abonnementen (per domein, bedragen excl. btw)                       */
+	/* ------------------------------------------------------------------ */
+
+	public static function subs() {
+		$s = get_option( self::OPT_SUBS, array() );
+		return is_array( $s ) ? $s : array();
+	}
+
+	/** Schoont een lijst abonnementen uit het formulier op (JSON). */
+	public static function clean_subs( $json ) {
+		$in  = json_decode( (string) $json, true );
+		$out = array();
+		if ( ! is_array( $in ) ) {
+			return $out;
+		}
+		foreach ( array_slice( $in, 0, 20 ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$type   = isset( $row['type'] ) && in_array( $row['type'], self::SUB_TYPES, true ) ? $row['type'] : 'overig';
+			$period = isset( $row['periode'] ) && in_array( $row['periode'], self::SUB_PERIODS, true ) ? $row['periode'] : 'maand';
+			$amount = isset( $row['bedrag'] ) ? (float) str_replace( array( '€', ' ', ',' ), array( '', '', '.' ), (string) $row['bedrag'] ) : 0;
+			$start  = isset( $row['start'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $row['start'] ) ? $row['start'] : '';
+			$desc   = isset( $row['omschrijving'] ) ? mb_substr( sanitize_text_field( $row['omschrijving'] ), 0, 120 ) : '';
+			if ( $amount <= 0 && '' === $desc ) {
+				continue; // lege regel
+			}
+			$out[] = array(
+				'type'         => $type,
+				'omschrijving' => $desc,
+				'bedrag'       => round( max( 0, $amount ), 2 ),
+				'periode'      => $period,
+				'start'        => $start,
+			);
+		}
+		return $out;
+	}
+
+	public static function save_subs( $domain, $list, $old_domain = '' ) {
+		$all = self::subs();
+		if ( $old_domain && $old_domain !== $domain ) {
+			unset( $all[ $old_domain ] );
+		}
+		if ( $list ) {
+			$all[ $domain ] = $list;
+		} else {
+			unset( $all[ $domain ] );
+		}
+		update_option( self::OPT_SUBS, $all, false );
 	}
 
 	/* ------------------------------------------------------------------ */

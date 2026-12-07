@@ -9,11 +9,11 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-hub.php`: ophalen (parallel, batches van 10), beoordelen, REST `ftweb-status/v1/hub` (param `key`, platte tekst of `format=json`).
 - `includes/class-ftws-domains.php`: DNS/MX/SPF/DMARC/SSL/RDAP per domein.
 - `includes/class-ftws-admin.php`: instellingen, hub-dashboard (tabs Overzicht, Klanten, Instellingen), cron (06:00 sites, 06:20 domeinen).
-- Overzicht (sinds 1.2.0): één rij per domein; websites met site-gegevens, doorverwijzingen ingeklapt onder de site (+N), daarna Niet gekoppeld / Alleen mail / Geparkeerd. Opgebouwd in JS (`buildOverviewRows`) uit sites + domeinen; opslag ongewijzigd.
+- Overzicht (sinds 1.2.0, kaarten sinds 1.3.0): één kaart per domein (thema lavendel/blauw, crème = klant/geld, zalm = abonnementen/waarschuwing); websites met site-gegevens, doorverwijzingen ingeklapt onder de site (+N), daarna Niet gekoppeld / Alleen mail / Geparkeerd. Opgebouwd in JS (`buildOverviewRows`) uit sites + domeinen; opslag ongewijzigd.
 - `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op een `.php`-bestand (naam vrij, niet /wp-…) = statische site.
 - `includes/class-ftws-uptime.php`: bereikbaarheid elke 15 min, melding na 2 mislukte checks en bij herstel.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
-- `includes/class-ftws-crm.php`: logboek per site (AJAX) en klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`).
+- `includes/class-ftws-crm.php`: logboek per site (AJAX), klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`) en abonnementen per domein (`ftweb_status_subs`: type hosting/onderhoud/domein/overig, omschrijving, bedrag excl. btw, periode maand/kwartaal/jaar, start). Bewerkt in het site- en domeinformulier; tabblad Abonnementen toont totalen.
 - `includes/class-ftws-editor.php`: AJAX-opslag voor de formulieren (site + klant in één formulier, klant, domein). Na opslaan site: `FTWS_Hub::refresh( $url )` controleert alleen die site.
 - `assets/hub.js`: dashboard met filters, sorteren, CSV, logboek, gezondheidsbalk (100 − 30/rood − 10/oranje − 2/info) met pop-up; alle tekst via textContent.
 - XML-RPC-signaal: alleen als WordPress het niet uitzet én xmlrpc.php van buitenaf 405 'POST requests only' geeft (hub test dat zelf).
@@ -30,7 +30,8 @@ Geplande taak "FTWeb dagelijks onderhoudsrapport" (07:55 Europe/Amsterdam) leest
 ## Afspraken
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.
 - Bewust NIET: updates uitvoeren vanuit de hub, wachtwoorden opslaan. Automatisch inloggen is geparkeerd.
-- Op de lijst voor later: maandrapport voor klanten, hosting/geld per site + Moneybird, PageSpeed/SEO-basis, geschiedenis, licenties met vervaldatum.
+- Op de lijst voor later: maandrapport voor klanten, Moneybird, PageSpeed/SEO-basis, geschiedenis, licenties met vervaldatum.
+- Volgende stappen (afgesproken): koppeling met ftweb.nl (repo franktol-ftai/ftweb): verwerkersovereenkomst-akkoorden (plugin ftweb-verwerkersovereenkomst) en prijzen/pakketten (ftw-prijzen) uitlezen; daarna WNed-domeinen via een alleen-lezen eindpunt op ftweb.nl (sleutel FTW_WNED_API_KEY blijft daar, WNed-sleutel is aan IP gebonden). Nog onbekend of WNed een domeinlijst-eindpunt heeft.
 - Plugin blijft **alleen-lezen** op klantsites. Nooit iets toevoegen dat sites wijzigt.
 - PHP 7.4-compatibel houden. WordPress-coding standards, alles escapen.
 - Teksten in het Nederlands. Geen em-dashes in teksten.
