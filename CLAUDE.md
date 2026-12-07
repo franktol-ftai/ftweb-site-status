@@ -31,6 +31,9 @@ Geplande taak "FTWeb dagelijks onderhoudsrapport" (07:55 Europe/Amsterdam) leest
 ## Afspraken
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.
 - Bewust NIET: updates uitvoeren vanuit de hub, wachtwoorden opslaan. Automatisch inloggen is geparkeerd.
+- Verzamellijst voor 1.4.1 (nog niet bouwen, Frank bundelt eerst):
+  - Statische sites: dashboard leest de homepage en herkent privacypagina (link naar privacy*) en cookiebanner (Complianz, Cookiebot, CookieYes, eigen *consent*.js). Geen nieuw statusbestand nodig; handmatige invoer gaat voor.
+  - Let op: het statusbestand geeft zonder sleutel expres een 404. Een 404 in de browser is dus goed.
 - Op de lijst voor later: maandrapport voor klanten, Moneybird, PageSpeed/SEO-basis, geschiedenis, licenties met vervaldatum.
 - Koppeling met ftweb.nl (sinds 1.4.0, `includes/class-ftws-ftweb.php`): leest `ftw/v1/dashboard` van plugin ftweb-dashboard-koppeling (repo franktol-ftai/ftweb, header `X-FTWeb-Key`). Levert WNed-domeinen (vervaldatum, status, auto_renew, inkoopprijs; worden automatisch aan de domeinlijst toegevoegd), verwerkersovereenkomsten (match op e-mail, dan op naam; akkoord zet avg op ja met datum, handmatig 'ja' blijft) en prijzen (keuzelijst bij abonnementen). Opgehaald bij de domeincheck van 06:20 en via Instellingen. Formaat van WNed /domains is niet gedocumenteerd: de koppelplugin herkent gangbare veldnamen en geeft de gevonden veldnamen mee (zichtbaar in de status).
 - Plugin blijft **alleen-lezen** op klantsites. Nooit iets toevoegen dat sites wijzigt.
