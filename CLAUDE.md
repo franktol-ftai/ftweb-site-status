@@ -33,7 +33,8 @@ Geplande taak "FTWeb dagelijks onderhoudsrapport" (07:55 Europe/Amsterdam) leest
 ## Afspraken
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.
 - Bewust NIET: updates uitvoeren vanuit de hub, wachtwoorden opslaan. Automatisch inloggen is geparkeerd.
-- Verzamellijst voor de volgende versie: (leeg)
+- Verzamellijst voor de volgende versie:
+  - WNed /prices heeft velden tld, register, renew, transfer, min_years, reseller. Onduidelijk wat `reseller` is (Frank vraagt het na bij WNed). Voorlopig beide tonen: verlengprijs (renew) en reseller-waarde, in koppelplugin (ftweb repo) en in de details per domein.
 - Let op: het statusbestand geeft zonder sleutel expres een 404. Een 404 in de browser is dus goed.
 - Op de lijst voor later: maandrapport voor klanten, Moneybird, PageSpeed/SEO-basis, geschiedenis, licenties met vervaldatum.
 - Koppeling met ftweb.nl (sinds 1.4.0, `includes/class-ftws-ftweb.php`): leest `ftw/v1/dashboard` van plugin ftweb-dashboard-koppeling (repo franktol-ftai/ftweb, header `X-FTWeb-Key`). Levert WNed-domeinen (alleen domain, status, expires; worden automatisch aan de domeinlijst toegevoegd; status 4 = actief en verlengt automatisch, 8 = opgezegd: grijs, verborgen achter filter 'Domeinen: actief', geen alarm), inkoopprijzen per extensie (WNed /prices, wijzigingen worden gemeld en gelogd in `ftweb_status_wned_price_log`), verwerkersovereenkomsten (match op e-mail, dan op naam; akkoord zet avg op ja met datum, handmatig 'ja' blijft) en prijzen (keuzelijst bij abonnementen). Opgehaald bij de domeincheck van 06:20 en via Instellingen. Formaat van WNed /domains is niet gedocumenteerd: de koppelplugin herkent gangbare veldnamen en geeft de gevonden veldnamen mee (zichtbaar in de status).
