@@ -198,3 +198,14 @@
 /* 1.4.0: koppeling met ftweb.nl */
 .ftws .ftws-chip-cream { background: var(--ftws-cream, #FFF7E9); border-color: var(--ftws-cream-line, #F2E2C4); color: #7A5A1E; }
 .ftws .ftws-subrow .ftws-preset { grid-column: 1 / -1; max-width: 420px; }
+.ftws .ftws-card-cancelled { border-left-color: #C3C8D6; background: #FAFBFD; opacity: .85; }
+.ftws .ftws-card-cancelled .ftws-name { color: var(--ftws-muted); }
+.ftws .ftws-status-cancelled { background: #EEF0F5; color: var(--ftws-muted); }
+
+/* 1.5.0: dashboard op de voorkant */
+body.ftws-front { background: #F3F6FD; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #1E2A5E; }
+.ftws-frontwrap { max-width: 1500px; margin: 0 auto; padding: 18px 28px 60px; }
+.ftws-fronthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.ftws-fronthead .ftws-h1 { margin: 0; }
+.ftws-frontuser { display: flex; align-items: center; gap: 8px; }
+body.ftws-front .nav-tab-wrapper { margin-bottom: 16px; }

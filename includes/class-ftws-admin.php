@@ -161,7 +161,11 @@ class FTWS_Admin {
 		}
 		wp_enqueue_style( 'ftws-hub', FTWS_URL . 'assets/hub.css', array(), FTWS_VERSION );
 		wp_enqueue_script( 'ftws-hub', FTWS_URL . 'assets/hub.js', array(), FTWS_VERSION, true );
+		wp_add_inline_script( 'ftws-hub', 'window.FTWS_DATA = ' . wp_json_encode( self::payload(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	}
 
+	/** Gegevens voor hub.js (beheer en voorkant). */
+	public static function payload() {
 		$sites   = get_option( FTWS_Hub::OPT_DATA );
 		$domains = FTWS_Domains::data();
 		$payload = array(
@@ -185,7 +189,7 @@ class FTWS_Admin {
 			'clientCounts' => self::client_counts(),
 			'today'        => wp_date( 'Y-m-d' ),
 		);
-		wp_add_inline_script( 'ftws-hub', 'window.FTWS_DATA = ' . wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		return $payload;
 	}
 
 	private static function domain_rows( $data ) {
@@ -212,6 +216,8 @@ class FTWS_Admin {
 				'ssl_days' => isset( $it['ssl']['days_left'] ) ? $it['ssl']['days_left'] : null,
 				'expires'  => isset( $it['expires']['days'] ) ? $it['expires']['days'] : ( isset( $it['expires']['status'] ) ? $it['expires']['status'] : '' ),
 				'wned'     => isset( $it['wned'] ) ? $it['wned'] : null,
+				'cancelled' => ! empty( $it['cancelled'] ),
+				'inkoop'   => FTWS_Ftweb::price_for( $it['domain'] ),
 				'flags'    => $it['flags'],
 			);
 		}
@@ -366,6 +372,20 @@ class FTWS_Admin {
 				$msg  = 'refreshed';
 				break;
 
+			case 'save_front':
+				FTWS_Front::save( ! empty( $_POST['front_on'] ) );
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
+			case 'new_front_slug':
+				FTWS_Front::new_slug();
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
 			case 'new_hub_key':
 				update_option( FTWS_Hub::OPT_KEY, FTWS_Util::new_key(), false );
 				$page = self::HUB_SLUG;
@@ -385,6 +405,10 @@ class FTWS_Admin {
 			$args['tab'] = $tab;
 		}
 		$base = self::HUB_SLUG === $page ? admin_url( 'admin.php' ) : admin_url( 'options-general.php' );
+		if ( ! empty( $_POST['ftws_front'] ) && FTWS_Front::enabled() && self::HUB_SLUG === $page ) {
+			unset( $args['page'] );
+			$base = FTWS_Front::url();
+		}
 		wp_safe_redirect( add_query_arg( $args, $base ) );
 		exit;
 	}
@@ -450,13 +474,16 @@ class FTWS_Admin {
 	private static function button( $action, $label, $class = 'button', $back = '' ) {
 		echo '<form method="post" class="ftws-inline">';
 		wp_nonce_field( 'ftws' );
+		if ( FTWS_Front::$rendering ) {
+			echo '<input type="hidden" name="ftws_front" value="1">';
+		}
 		if ( $back ) {
 			echo '<input type="hidden" name="ftws_back" value="' . esc_attr( $back ) . '">';
 		}
 		echo '<input type="hidden" name="ftws_action" value="' . esc_attr( $action ) . '"><button class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></form>';
 	}
 
-	private static function notice() {
+	public static function notice() {
 		$msgs = array(
 			'site_key'  => 'Nieuwe sitesleutel aangemaakt. Werk de regel in de hub bij.',
 			'hub_key'   => 'Nieuwe hub-sleutel aangemaakt. Geef Claude de nieuwe link.',
@@ -550,7 +577,14 @@ class FTWS_Admin {
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::HUB_SLUG . '&tab=' . $k ) ); ?>" class="nav-tab <?php echo $tab === $k ? 'nav-tab-active' : ''; ?>"><?php echo esc_html( $label ); ?></a>
 				<?php endforeach; ?>
 			</nav>
+			<?php self::render_hub_body( $tab ); ?>
+		</div>
+		<?php
+	}
 
+	/** Inhoud van een tabblad. Ook gebruikt door het dashboard op de voorkant. */
+	public static function render_hub_body( $tab ) {
+		?>
 			<?php if ( 'overzicht' === $tab ) : ?>
 				<div id="ftws-stats" class="ftws-tiles"></div>
 				<div class="ftws-bar">
@@ -568,6 +602,7 @@ class FTWS_Admin {
 					<form method="post">
 						<?php wp_nonce_field( 'ftws' ); ?>
 						<input type="hidden" name="ftws_action" value="add_domains">
+						<?php echo FTWS_Front::$rendering ? '<input type="hidden" name="ftws_front" value="1">' : ''; ?>
 						<p>Eén domein per regel. Bestaande domeinen blijven ongewijzigd. Klant koppelen doe je daarna per domein met Bewerken.</p>
 						<textarea name="domains" rows="8" class="large-text code" placeholder="voorbeeld.nl&#10;anderdomein.com"></textarea>
 						<p><button class="button button-primary">Domeinen toevoegen</button></p>
@@ -581,7 +616,6 @@ class FTWS_Admin {
 			<?php else : ?>
 				<?php self::render_hub_settings(); ?>
 			<?php endif; ?>
-		</div>
 		<?php
 	}
 
@@ -627,6 +661,8 @@ class FTWS_Admin {
 		<p><input type="text" id="ftws-static-line" class="large-text code" readonly onclick="this.select()" data-key="<?php echo esc_attr( $skey ); ?>" value=""></p>
 		<p><a class="button" href="<?php echo esc_url( $surl ); ?>">Download ftweb-status.php</a> <span class="ftws-muted">Download en regel horen bij elkaar: herlaad de pagina voor een nieuwe sleutel.</span></p>
 
+		<?php FTWS_Front::settings_block(); ?>
+
 		<h2>Koppeling met ftweb.nl</h2>
 		<p>Haalt je domeinen bij WNed (met vervaldatum en automatisch verlengen), de akkoorden op de verwerkersovereenkomst en je abonnementsprijzen op van ftweb.nl. Adres en sleutel staan op ftweb.nl onder Instellingen &gt; FT Dashboard-koppeling. Elke ochtend vanzelf, bij de domeincheck.</p>
 		<?php $fc = FTWS_Ftweb::cfg(); ?>
@@ -643,6 +679,17 @@ class FTWS_Admin {
 			<p><button class="button button-primary">Opslaan en ophalen</button></p>
 		</form>
 		<?php if ( FTWS_Ftweb::active() ) { self::button( 'fetch_ftweb', 'Nu opnieuw ophalen' ); } ?>
+		<?php
+		$plog = array_slice( FTWS_Ftweb::price_log(), 0, 10 );
+		if ( $plog ) :
+			?>
+			<p><strong>Gewijzigde inkoopprijzen</strong></p>
+			<ul class="ftws-log">
+				<?php foreach ( $plog as $c ) : ?>
+					<li><?php echo esc_html( wp_date( 'j M Y', $c['time'] ) . ' · .' . $c['tld'] . ' ' . $c['soort'] . ': ' . FTWS_Ftweb::eur( $c['oud'] ) . ' naar ' . FTWS_Ftweb::eur( $c['nieuw'] ) ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
 
 		<h2>Meldingen</h2>
 		<p>Bij een storing (2 mislukte checks op rij, elke 15 minuten), bij herstel en bij een nieuwe beheerder krijg je direct een melding.</p>

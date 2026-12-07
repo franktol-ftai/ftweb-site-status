@@ -318,6 +318,7 @@ class FTWS_Domains {
 
 		// 4. Beoordelen.
 		foreach ( $items as $d => $it ) {
+			$items[ $d ]['cancelled'] = ! empty( $it['wned']['staat'] ) && 'opgezegd' === $it['wned']['staat'];
 			$items[ $d ]['flags'] = self::evaluate( $it );
 			$items[ $d ]['level'] = FTWS_Hub::level_of( $items[ $d ]['flags'] );
 		}
@@ -384,6 +385,12 @@ class FTWS_Domains {
 			);
 		};
 
+		// Opgezegd bij WNed: geen alarm, alleen ter info.
+		if ( ! empty( $it['wned']['staat'] ) && 'opgezegd' === $it['wned']['staat'] ) {
+			$add( 'info', 'Opgezegd bij WNed', 'domein' );
+			return $f;
+		}
+
 		$has_web = $it['a'] || $it['www'];
 		if ( ! $has_web && ! $it['mx'] ) {
 			$add( 'info', 'Geen website en geen mail (geparkeerd of ongebruikt?)', 'dns' );
@@ -438,9 +445,11 @@ class FTWS_Domains {
 		if ( isset( $it['expires']['days'] ) ) {
 			$days = $it['expires']['days'];
 			$txt  = $days < 0 ? 'Domein is ' . abs( $days ) . ' dagen geleden verlopen' : 'Domein verloopt over ' . $days . ' dagen';
-			if ( true === $auto && $days >= 7 ) {
-				// Verlengt automatisch bij WNed: alleen ter info.
-				if ( $days < 30 ) {
+			if ( true === $auto ) {
+				// Verlengt automatisch bij WNed: alleen ter info, tenzij de datum al voorbij is.
+				if ( $days < 0 ) {
+					$add( 'orange', $txt . ', terwijl WNed het als actief toont', 'domein' );
+				} elseif ( $days < 30 ) {
 					$add( 'info', $txt . ' (verlengt automatisch)', 'domein' );
 				}
 			} elseif ( $days < 7 ) {
@@ -449,7 +458,7 @@ class FTWS_Domains {
 				$add( 'orange', $txt . ( false === $auto ? ', automatisch verlengen staat uit' : '' ), 'domein' );
 			}
 		}
-		if ( $w && ! empty( $w['status'] ) && preg_match( '/expir|verlop|quarant|cancel|opgezegd|delet|suspend|transfer.?out/i', $w['status'] ) ) {
+		if ( $w && empty( $w['staat'] ) && ! empty( $w['status'] ) && ! is_numeric( $w['status'] ) && preg_match( '/expir|verlop|quarant|cancel|opgezegd|delet|suspend|transfer.?out/i', $w['status'] ) ) {
 			$add( 'red', 'Status bij WNed: ' . $w['status'], 'domein' );
 		}
 		return $f;
@@ -475,7 +484,13 @@ class FTWS_Domains {
 			'orange' => 1,
 			'green'  => 2,
 		);
-		$items  = $data['items'];
+		$items     = array_filter(
+			$data['items'],
+			function ( $it ) {
+				return empty( $it['cancelled'] );
+			}
+		);
+		$cancelled = count( $data['items'] ) - count( $items );
 		uasort(
 			$items,
 			function ( $a, $b ) use ( $order ) {
@@ -495,6 +510,14 @@ class FTWS_Domains {
 		$o   = array();
 		$o[] = 'DOMEINEN';
 		$o[] = 'Gecontroleerd: ' . wp_date( 'Y-m-d H:i', $data['generated_at'] ) . ' | Domeinen: ' . count( $items ) . ' | Rood: ' . $cnt['red'] . ' | Oranje: ' . $cnt['orange'] . ' | Groen: ' . $cnt['green'];
+		if ( $cancelled ) {
+			$o[] = 'Opgezegd bij WNed (niet in de lijst): ' . $cancelled;
+		}
+		foreach ( FTWS_Ftweb::price_log() as $c ) {
+			if ( $c['time'] > time() - 7 * DAY_IN_SECONDS ) {
+				$o[] = 'Inkoopprijs gewijzigd ' . wp_date( 'Y-m-d', $c['time'] ) . ': .' . $c['tld'] . ' ' . $c['soort'] . ' ' . FTWS_Ftweb::eur( $c['oud'] ) . ' naar ' . FTWS_Ftweb::eur( $c['nieuw'] );
+			}
+		}
 		foreach ( $items as $it ) {
 			$parts = array( 'hosting: ' . ( $it['hosting'] ? $it['hosting'] : '-' ), 'mail: ' . ( $it['mail'] ? $it['mail'] : '-' ), 'dns: ' . ( $it['dns'] ? $it['dns'] : '-' ) );
 			$rt    = self::redirect_target( $it );

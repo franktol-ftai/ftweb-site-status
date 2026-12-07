@@ -334,6 +334,15 @@ class FTWS_Hub {
 			$rep = $r['report'];
 			self::php_flags( $rep['php_version'], $add );
 			FTWS_Static::flags( $rep, $add );
+			if ( ! empty( $rep['privacy'] ) ) {
+				$manual_cookies = isset( $r['cfg']['cookies'] ) ? $r['cfg']['cookies'] : '';
+				if ( $rep['privacy']['tracking'] && ! $rep['privacy']['cookie'] && ! in_array( $manual_cookies, array( 'ja', 'cookiewall' ), true ) ) {
+					$add( 'info', 'Tracking (' . implode( ', ', $rep['privacy']['tracking'] ) . ') op de homepage zonder herkende cookiebanner', 'privacy' );
+				}
+				if ( ! $rep['privacy']['page'] && 'ja' !== ( isset( $r['cfg']['privacy'] ) ? $r['cfg']['privacy'] : '' ) ) {
+					$add( 'info', 'Geen link naar een privacypagina op de homepage', 'privacy' );
+				}
+			}
 		} else {
 			$rep = $r['report'];
 			if ( ! $r['hosting'] && ! empty( $rep['hosting_guess'] ) ) {

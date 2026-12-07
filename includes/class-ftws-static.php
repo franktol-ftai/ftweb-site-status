@@ -165,11 +165,79 @@ PHP;
 		arsort( $recent );
 
 		unset( $body['files'] );
+		$body['privacy']      = self::scan_home( $base );
 		$body['changes']      = $changes;
 		$body['recent_files'] = array_slice( $recent, 0, 10, true );
 		$out['ok']            = true;
 		$out['report']        = $body;
 		return $out;
+	}
+
+	/**
+	 * Homepage lezen en privacylink, cookiebanner en tracking herkennen.
+	 * Zelfde vorm als het WordPress-rapport (page, cookie, tracking). Alleen een hint; jouw invoer gaat voor.
+	 */
+	public static function scan_home( $base ) {
+		$res = wp_remote_get(
+			trailingslashit( $base ),
+			array(
+				'timeout'     => 12,
+				'redirection' => 3,
+				'user-agent'  => 'FTWeb Site Status',
+			)
+		);
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return null;
+		}
+		$html = substr( (string) wp_remote_retrieve_body( $res ), 0, 600000 );
+		$page = '';
+		if ( preg_match_all( '/<a\s[^>]*href=["\']([^"\'#]+)["\']/i', $html, $m ) ) {
+			foreach ( $m[1] as $href ) {
+				if ( preg_match( '/privac|avg|gdpr/i', $href ) ) {
+					$page = substr( $href, 0, 200 );
+					break;
+				}
+			}
+		}
+		$cookie = array();
+		$known  = array(
+			'Complianz'      => '/complianz|cmplz/i',
+			'Cookiebot'      => '/cookiebot/i',
+			'CookieYes'      => '/cookieyes|cky-consent|cookie-law-info/i',
+			'OneTrust'       => '/onetrust|optanon/i',
+			'iubenda'        => '/iubenda/i',
+			'Klaro'          => '/klaro(\.min)?\.js/i',
+			'Cookie Consent' => '/cookieconsent(\.min)?\.(js|css)/i',
+			'Usercentrics'   => '/usercentrics/i',
+		);
+		foreach ( $known as $name => $re ) {
+			if ( preg_match( $re, $html ) ) {
+				$cookie[] = $name;
+			}
+		}
+		if ( ! $cookie && preg_match( '/src=["\'][^"\']*?([\w.-]*(consent|cookie)[\w.-]*\.js)/i', $html, $mm ) ) {
+			$cookie[] = 'eigen script (' . $mm[1] . ')';
+		}
+		$tracking = array();
+		$trk      = array(
+			'Google Analytics/Tag Manager' => '/googletagmanager\.com|google-analytics\.com|gtag\(/i',
+			'Meta Pixel'                   => '/connect\.facebook\.net|fbq\(/i',
+			'Hotjar'                       => '/hotjar/i',
+			'Matomo'                       => '/matomo|piwik/i',
+			'Plausible'                    => '/plausible\.io/i',
+			'LinkedIn Insight'             => '/snap\.licdn\.com/i',
+		);
+		foreach ( $trk as $name => $re ) {
+			if ( preg_match( $re, $html ) ) {
+				$tracking[] = $name;
+			}
+		}
+		return array(
+			'page'     => $page,
+			'cookie'   => $cookie,
+			'tracking' => $tracking,
+			'bron'     => 'homepage',
+		);
 	}
 
 	/** Signalen voor een statische site (aanvulling op SSL/bereikbaarheid in de hub). */

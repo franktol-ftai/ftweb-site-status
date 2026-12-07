@@ -11,6 +11,14 @@ class FTWS_Ftweb {
 
 	const OPT_CFG  = 'ftweb_status_ftweb';
 	const OPT_DATA = 'ftweb_status_ftweb_data';
+	const OPT_PREV = 'ftweb_status_wned_prices_prev';
+	const OPT_LOG  = 'ftweb_status_wned_price_log';
+
+	/** Statusnummers van WNed. 4 = actief, 8 = opgezegd. Andere nummers: onbekend, geen alarm. */
+	const WNED_STATES = array(
+		'4' => 'actief',
+		'8' => 'opgezegd',
+	);
 
 	public static function cfg() {
 		$c = get_option( self::OPT_CFG, array() );
@@ -79,10 +87,87 @@ class FTWS_Ftweb {
 				'wned'    => isset( $json['wned'] ) && is_array( $json['wned'] ) ? $json['wned'] : array(),
 				'vok'     => isset( $json['vok'] ) && is_array( $json['vok'] ) ? $json['vok'] : array(),
 				'prijzen' => isset( $json['prijzen'] ) && is_array( $json['prijzen'] ) ? $json['prijzen'] : array(),
+				'inkoop'  => isset( $json['inkoop'] ) && is_array( $json['inkoop'] ) ? $json['inkoop'] : ( isset( $old['inkoop'] ) ? $old['inkoop'] : array() ),
 			),
 			false
 		);
+		self::check_prices();
 		return true;
+	}
+
+	/** Inkoopprijzen per extensie: extensie => array( registreren, verlengen, verhuizen ). */
+	public static function prices() {
+		$d = self::data();
+		return ( isset( $d['inkoop']['status'] ) && 'ok' === $d['inkoop']['status'] && ! empty( $d['inkoop']['prijzen'] ) ) ? (array) $d['inkoop']['prijzen'] : array();
+	}
+
+	/** Verlengprijs voor een domein, op de langste passende extensie (co.uk voor uk). */
+	public static function price_for( $domain ) {
+		$p     = self::prices();
+		$parts = explode( '.', strtolower( $domain ) );
+		for ( $i = 1; $i < count( $parts ); $i++ ) {
+			$tld = implode( '.', array_slice( $parts, $i ) );
+			if ( isset( $p[ $tld ] ) ) {
+				return array(
+					'tld'       => $tld,
+					'verlengen' => isset( $p[ $tld ]['verlengen'] ) ? $p[ $tld ]['verlengen'] : null,
+				);
+			}
+		}
+		return null;
+	}
+
+	/** Prijswijzigingen sinds de vorige keer melden en bewaren. De eerste keer alleen opslaan. */
+	private static function check_prices() {
+		$now = array();
+		foreach ( self::prices() as $tld => $x ) {
+			foreach ( array( 'registreren', 'verlengen', 'verhuizen' ) as $k ) {
+				if ( isset( $x[ $k ] ) && null !== $x[ $k ] ) {
+					$now[ $tld . '|' . $k ] = (float) $x[ $k ];
+				}
+			}
+		}
+		if ( ! $now ) {
+			return;
+		}
+		$prev = get_option( self::OPT_PREV );
+		update_option( self::OPT_PREV, $now, false );
+		if ( ! is_array( $prev ) ) {
+			return;
+		}
+		$changes = array();
+		foreach ( $now as $k => $v ) {
+			if ( isset( $prev[ $k ] ) && abs( $prev[ $k ] - $v ) > 0.001 ) {
+				list( $tld, $soort ) = explode( '|', $k );
+				$changes[]           = array(
+					'time'  => time(),
+					'tld'   => $tld,
+					'soort' => $soort,
+					'oud'   => $prev[ $k ],
+					'nieuw' => $v,
+				);
+			}
+		}
+		if ( ! $changes ) {
+			return;
+		}
+		$log = get_option( self::OPT_LOG, array() );
+		$log = array_slice( array_merge( array_reverse( $changes ), is_array( $log ) ? $log : array() ), 0, 50 );
+		update_option( self::OPT_LOG, $log, false );
+		$lines = array();
+		foreach ( $changes as $c ) {
+			$lines[] = '.' . $c['tld'] . ' ' . $c['soort'] . ': ' . self::eur( $c['oud'] ) . ' naar ' . self::eur( $c['nieuw'] ) . ' per jaar (excl. btw)';
+		}
+		FTWS_Alerts::send( 'Inkoopprijs WNed gewijzigd', implode( "\n", $lines ) );
+	}
+
+	public static function eur( $v ) {
+		return '€ ' . number_format( (float) $v, 2, ',', '.' );
+	}
+
+	public static function price_log() {
+		$l = get_option( self::OPT_LOG, array() );
+		return is_array( $l ) ? $l : array();
 	}
 
 	/** Domeinen bij WNed: domein => gegevens. */
@@ -92,6 +177,12 @@ class FTWS_Ftweb {
 		if ( ! empty( $d['wned']['domeinen'] ) ) {
 			foreach ( $d['wned']['domeinen'] as $x ) {
 				if ( ! empty( $x['domein'] ) ) {
+					$st             = isset( $x['status'] ) ? (string) $x['status'] : '';
+					$x['staat']     = isset( self::WNED_STATES[ $st ] ) ? self::WNED_STATES[ $st ] : '';
+					// Volgens Frank verlengen alle actieve WNed-domeinen automatisch tot opzegging.
+					if ( 'actief' === $x['staat'] && ! isset( $x['auto_renew'] ) ) {
+						$x['auto_renew'] = true;
+					}
 					$out[ FTWS_Util::bare_host( $x['domein'] ) ] = $x;
 				}
 			}
@@ -178,6 +269,7 @@ class FTWS_Ftweb {
 			$w   = isset( $d['wned'] ) ? $d['wned'] : array();
 			$t[] = 'Opgehaald ' . wp_date( 'j M H:i', $d['fetched'] ) . ': '
 				. ( isset( $w['status'] ) && 'ok' === $w['status'] ? count( $w['domeinen'] ) . ' domeinen bij WNed' : 'WNed niet gelukt (' . ( isset( $w['foutcode'] ) ? $w['foutcode'] : '?' ) . ')' )
+				. ', ' . count( self::prices() ) . ' inkoopprijzen'
 				. ', ' . count( isset( $d['vok'] ) ? $d['vok'] : array() ) . ' verwerkersovereenkomsten, '
 				. count( isset( $d['prijzen'] ) ? $d['prijzen'] : array() ) . ' prijzen.';
 			if ( ! empty( $w['velden'] ) ) {

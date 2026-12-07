@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FTWeb Site Status
  * Description:       Alleen-lezen statusrapport voor het FTWeb onderhoudsoverzicht (updates, builder, hosting, PHP, beveiliging). Op ftweb.nl in te schakelen als centrale hub met dashboard en domeinoverzicht.
- * Version:           1.4.0
+ * Version:           1.5.0
  * Author:            FT Webdiensten
  * Author URI:        https://ftweb.nl
  * Requires at least: 6.0
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FTWS_VERSION', '1.4.0' );
+define( 'FTWS_VERSION', '1.5.0' );
 define( 'FTWS_FILE', __FILE__ );
 define( 'FTWS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FTWS_URL', plugin_dir_url( __FILE__ ) );
@@ -32,6 +32,7 @@ require_once FTWS_DIR . 'includes/class-ftws-crm.php';
 require_once FTWS_DIR . 'includes/class-ftws-ftweb.php';
 require_once FTWS_DIR . 'includes/class-ftws-editor.php';
 require_once FTWS_DIR . 'includes/class-ftws-admin.php';
+require_once FTWS_DIR . 'includes/class-ftws-front.php';
 
 register_activation_hook( __FILE__, array( 'FTWS_Admin', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'FTWS_Admin', 'deactivate' ) );
@@ -58,5 +59,6 @@ FTWS_Hub::init();
 FTWS_Domains::init();
 FTWS_Uptime::init();
 FTWS_CRM::init();
+FTWS_Front::init();
 FTWS_Editor::init();
 FTWS_Admin::init();

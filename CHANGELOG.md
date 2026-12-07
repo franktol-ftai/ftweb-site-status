@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0
+### Nieuw
+- Dashboard op de voorkant, over het hele scherm, op een geheim adres (Instellingen > Dashboard op de voorkant)
+- Inlogscherm verborgen: wp-login.php en wp-admin geven een foutpagina, behalve via het geheime adres. Werkt samen met een 2FA-plugin
+- Opgezegde domeinen bij WNed zijn standaard verborgen. Nieuw filter: Domeinen actief, alle of opgezegd
+- Inkoopprijs per domein (van WNed) in de details, met een melding als een inkoopprijs verandert
+- Statische sites: privacypagina, cookiebanner en tracking worden herkend op de homepage
+
+### Verbeterd
+- Actieve WNed-domeinen verlengen automatisch: de vervaldatum geeft geen oranje of rood meer
+- Opgezegde domeinen geven geen alarm meer en tellen niet mee in de tegels
+- Het dagelijkse rapport noemt opgezegde domeinen apart en meldt gewijzigde inkoopprijzen
+
 ## 1.4.0
 ### Nieuw
 - Koppeling met ftweb.nl (Instellingen > Koppeling met ftweb.nl)
