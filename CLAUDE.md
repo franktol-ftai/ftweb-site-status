@@ -13,6 +13,7 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op een `.php`-bestand (naam vrij, niet /wp-…) = statische site.
 - `includes/class-ftws-uptime.php`: bereikbaarheid elke 15 min, melding na 2 mislukte checks en bij herstel.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
+- `includes/class-ftws-ftweb.php`: koppeling met ftweb.nl (zie Afspraken).
 - `includes/class-ftws-crm.php`: logboek per site (AJAX), klantkaarten per klantnummer (incl. verwerkersovereenkomst `avg`) en abonnementen per domein (`ftweb_status_subs`: type hosting/onderhoud/domein/overig, omschrijving, bedrag excl. btw, periode maand/kwartaal/jaar, start). Bewerkt in het site- en domeinformulier; tabblad Abonnementen toont totalen.
 - `includes/class-ftws-editor.php`: AJAX-opslag voor de formulieren (site + klant in één formulier, klant, domein). Na opslaan site: `FTWS_Hub::refresh( $url )` controleert alleen die site.
 - `assets/hub.js`: dashboard met filters, sorteren, CSV, logboek, gezondheidsbalk (100 − 30/rood − 10/oranje − 2/info) met pop-up; alle tekst via textContent.
@@ -31,7 +32,7 @@ Geplande taak "FTWeb dagelijks onderhoudsrapport" (07:55 Europe/Amsterdam) leest
 - Frank wil geen tussentijdse releases: ideeën bundelen, versie ophogen, pas releasen als hij dat zegt.
 - Bewust NIET: updates uitvoeren vanuit de hub, wachtwoorden opslaan. Automatisch inloggen is geparkeerd.
 - Op de lijst voor later: maandrapport voor klanten, Moneybird, PageSpeed/SEO-basis, geschiedenis, licenties met vervaldatum.
-- Volgende stappen (afgesproken): koppeling met ftweb.nl (repo franktol-ftai/ftweb): verwerkersovereenkomst-akkoorden (plugin ftweb-verwerkersovereenkomst) en prijzen/pakketten (ftw-prijzen) uitlezen; daarna WNed-domeinen via een alleen-lezen eindpunt op ftweb.nl (sleutel FTW_WNED_API_KEY blijft daar, WNed-sleutel is aan IP gebonden). Nog onbekend of WNed een domeinlijst-eindpunt heeft.
+- Koppeling met ftweb.nl (sinds 1.4.0, `includes/class-ftws-ftweb.php`): leest `ftw/v1/dashboard` van plugin ftweb-dashboard-koppeling (repo franktol-ftai/ftweb, header `X-FTWeb-Key`). Levert WNed-domeinen (vervaldatum, status, auto_renew, inkoopprijs; worden automatisch aan de domeinlijst toegevoegd), verwerkersovereenkomsten (match op e-mail, dan op naam; akkoord zet avg op ja met datum, handmatig 'ja' blijft) en prijzen (keuzelijst bij abonnementen). Opgehaald bij de domeincheck van 06:20 en via Instellingen. Formaat van WNed /domains is niet gedocumenteerd: de koppelplugin herkent gangbare veldnamen en geeft de gevonden veldnamen mee (zichtbaar in de status).
 - Plugin blijft **alleen-lezen** op klantsites. Nooit iets toevoegen dat sites wijzigt.
 - PHP 7.4-compatibel houden. WordPress-coding standards, alles escapen.
 - Teksten in het Nederlands. Geen em-dashes in teksten.

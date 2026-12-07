@@ -171,7 +171,8 @@ class FTWS_Admin {
 			'domainsTime'  => ! empty( $domains['generated_at'] ) ? wp_date( 'j M Y H:i', $domains['generated_at'] ) : '',
 			'notes'        => FTWS_CRM::notes(),
 			'subs'         => (object) FTWS_CRM::subs(),
-			'clients'      => FTWS_CRM::clients(),
+			'clients'      => FTWS_Ftweb::apply_vok( FTWS_CRM::clients() ),
+			'presets'      => FTWS_Ftweb::presets(),
 			'uptimeTime'   => FTWS_Uptime::state()['checked_at'] ? wp_date( 'j M H:i', FTWS_Uptime::state()['checked_at'] ) : '',
 			'incidents'    => array_slice( FTWS_Uptime::state()['incidents'], 0, 30 ),
 			'ajax'         => admin_url( 'admin-ajax.php' ),
@@ -210,6 +211,7 @@ class FTWS_Admin {
 				'redirect' => FTWS_Domains::redirect_target( $it ),
 				'ssl_days' => isset( $it['ssl']['days_left'] ) ? $it['ssl']['days_left'] : null,
 				'expires'  => isset( $it['expires']['days'] ) ? $it['expires']['days'] : ( isset( $it['expires']['status'] ) ? $it['expires']['status'] : '' ),
+				'wned'     => isset( $it['wned'] ) ? $it['wned'] : null,
 				'flags'    => $it['flags'],
 			);
 		}
@@ -344,6 +346,23 @@ class FTWS_Admin {
 				FTWS_Domains::refresh();
 				$page = self::HUB_SLUG;
 				$tab  = 'overzicht';
+				$msg  = 'refreshed';
+				break;
+
+			case 'save_ftweb':
+				FTWS_Ftweb::save_cfg( isset( $_POST['ftweb_url'] ) ? wp_unslash( $_POST['ftweb_url'] ) : '', isset( $_POST['ftweb_key'] ) ? sanitize_text_field( wp_unslash( $_POST['ftweb_key'] ) ) : '' );
+				FTWS_Ftweb::fetch( true );
+				FTWS_Domains::schedule_background();
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
+				$msg  = 'saved';
+				break;
+
+			case 'fetch_ftweb':
+				FTWS_Ftweb::fetch( true );
+				FTWS_Domains::schedule_background();
+				$page = self::HUB_SLUG;
+				$tab  = 'instellingen';
 				$msg  = 'refreshed';
 				break;
 
@@ -607,6 +626,23 @@ class FTWS_Admin {
 		<p><input type="text" id="ftws-static-domain" class="regular-text" placeholder="mkb-online.nu"></p>
 		<p><input type="text" id="ftws-static-line" class="large-text code" readonly onclick="this.select()" data-key="<?php echo esc_attr( $skey ); ?>" value=""></p>
 		<p><a class="button" href="<?php echo esc_url( $surl ); ?>">Download ftweb-status.php</a> <span class="ftws-muted">Download en regel horen bij elkaar: herlaad de pagina voor een nieuwe sleutel.</span></p>
+
+		<h2>Koppeling met ftweb.nl</h2>
+		<p>Haalt je domeinen bij WNed (met vervaldatum en automatisch verlengen), de akkoorden op de verwerkersovereenkomst en je abonnementsprijzen op van ftweb.nl. Adres en sleutel staan op ftweb.nl onder Instellingen &gt; FT Dashboard-koppeling. Elke ochtend vanzelf, bij de domeincheck.</p>
+		<?php $fc = FTWS_Ftweb::cfg(); ?>
+		<form method="post">
+			<?php wp_nonce_field( 'ftws' ); ?>
+			<input type="hidden" name="ftws_action" value="save_ftweb">
+			<table class="form-table" role="presentation">
+				<tr><th scope="row"><label for="ftws-ftweb-url">Adres</label></th>
+					<td><input type="url" id="ftws-ftweb-url" name="ftweb_url" class="large-text code" value="<?php echo esc_attr( $fc['url'] ); ?>" placeholder="https://ftweb.nl/wp-json/ftw/v1/dashboard"></td></tr>
+				<tr><th scope="row"><label for="ftws-ftweb-key">Sleutel</label></th>
+					<td><input type="password" id="ftws-ftweb-key" name="ftweb_key" class="regular-text code" value="<?php echo esc_attr( $fc['key'] ); ?>" autocomplete="off"></td></tr>
+				<tr><th scope="row">Status</th><td><?php echo esc_html( FTWS_Ftweb::status_text() ); ?></td></tr>
+			</table>
+			<p><button class="button button-primary">Opslaan en ophalen</button></p>
+		</form>
+		<?php if ( FTWS_Ftweb::active() ) { self::button( 'fetch_ftweb', 'Nu opnieuw ophalen' ); } ?>
 
 		<h2>Meldingen</h2>
 		<p>Bij een storing (2 mislukte checks op rij, elke 15 minuten), bij herstel en bij een nieuwe beheerder krijg je direct een melding.</p>

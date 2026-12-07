@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+### Nieuw
+- Koppeling met ftweb.nl (Instellingen > Koppeling met ftweb.nl)
+- Domeinen bij WNed komen automatisch in het overzicht, met vervaldatum, status en of ze automatisch verlengen
+- Waarschuwing als een domein binnen 30 dagen verloopt en niet automatisch verlengt, rood bij verlopen of een afwijkende status bij WNed
+- Verwerkersovereenkomst springt automatisch op "getekend" met datum zodra de klant akkoord gaf op ftweb.nl; uitgenodigde klanten zie je als "uitgenodigd"
+- Bij abonnementen kies je uit je eigen prijzen van ftweb.nl (hosting, contentservice, modules)
+
+### Verbeterd
+- Verlopen domeinen tonen "domein verlopen" in plaats van een negatief aantal dagen
+
 ## 1.3.0
 ### Nieuw
 - Overzicht als kaarten met een gekleurde rand (groen, oranje, rood) in plaats van een tabel

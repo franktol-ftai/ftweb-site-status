@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FTWeb Site Status
  * Description:       Alleen-lezen statusrapport voor het FTWeb onderhoudsoverzicht (updates, builder, hosting, PHP, beveiliging). Op ftweb.nl in te schakelen als centrale hub met dashboard en domeinoverzicht.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Author:            FT Webdiensten
  * Author URI:        https://ftweb.nl
  * Requires at least: 6.0
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FTWS_VERSION', '1.3.0' );
+define( 'FTWS_VERSION', '1.4.0' );
 define( 'FTWS_FILE', __FILE__ );
 define( 'FTWS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FTWS_URL', plugin_dir_url( __FILE__ ) );
@@ -29,6 +29,7 @@ require_once FTWS_DIR . 'includes/class-ftws-static.php';
 require_once FTWS_DIR . 'includes/class-ftws-alerts.php';
 require_once FTWS_DIR . 'includes/class-ftws-uptime.php';
 require_once FTWS_DIR . 'includes/class-ftws-crm.php';
+require_once FTWS_DIR . 'includes/class-ftws-ftweb.php';
 require_once FTWS_DIR . 'includes/class-ftws-editor.php';
 require_once FTWS_DIR . 'includes/class-ftws-admin.php';
 

@@ -108,6 +108,16 @@ class FTWS_Domains {
 				}
 			}
 		}
+		// Domeinen die bij WNed geregistreerd staan (koppeling met ftweb.nl).
+		foreach ( FTWS_Ftweb::wned_map() as $d => $w ) {
+			if ( ! isset( $out[ $d ] ) ) {
+				$out[ $d ] = array(
+					'domain'      => $d,
+					'klant'       => '',
+					'klantnummer' => '',
+				);
+			}
+		}
 		ksort( $out );
 		return $out;
 	}
@@ -171,6 +181,8 @@ class FTWS_Domains {
 			@set_time_limit( 900 ); // phpcs:ignore
 		}
 
+		FTWS_Ftweb::fetch();
+		$wned    = FTWS_Ftweb::wned_map();
 		$domains = self::all_domains();
 		$ipmap   = self::ip_map();
 		$sites   = array();
@@ -262,6 +274,7 @@ class FTWS_Domains {
 				'http'         => null,
 				'ssl'          => null,
 				'expires'      => null,
+				'wned'         => isset( $wned[ $d ] ) ? $wned[ $d ] : null,
 			);
 		}
 
@@ -289,7 +302,17 @@ class FTWS_Domains {
 			if ( $it['a'] ) {
 				$items[ $d ]['ssl'] = FTWS_Util::ssl_info( $d, 6 );
 			}
-			$items[ $d ]['expires'] = self::expiry( $d, $rdap );
+			if ( ! empty( $it['wned']['verloopt'] ) ) {
+				$ts                     = (int) $it['wned']['verloopt'];
+				$items[ $d ]['expires'] = array(
+					'status' => 'ok',
+					'date'   => $ts,
+					'days'   => (int) floor( ( $ts - time() ) / DAY_IN_SECONDS ),
+					'bron'   => 'WNed',
+				);
+			} else {
+				$items[ $d ]['expires'] = self::expiry( $d, $rdap );
+			}
 		}
 		update_option( self::OPT_RDAP, $rdap, false );
 
@@ -410,12 +433,24 @@ class FTWS_Domains {
 			}
 		}
 
+		$w    = isset( $it['wned'] ) ? $it['wned'] : null;
+		$auto = ( $w && isset( $w['auto_renew'] ) ) ? $w['auto_renew'] : null;
 		if ( isset( $it['expires']['days'] ) ) {
-			if ( $it['expires']['days'] < 7 ) {
-				$add( 'red', 'Domein verloopt over ' . $it['expires']['days'] . ' dagen', 'domein' );
-			} elseif ( $it['expires']['days'] < 30 ) {
-				$add( 'orange', 'Domein verloopt over ' . $it['expires']['days'] . ' dagen', 'domein' );
+			$days = $it['expires']['days'];
+			$txt  = $days < 0 ? 'Domein is ' . abs( $days ) . ' dagen geleden verlopen' : 'Domein verloopt over ' . $days . ' dagen';
+			if ( true === $auto && $days >= 7 ) {
+				// Verlengt automatisch bij WNed: alleen ter info.
+				if ( $days < 30 ) {
+					$add( 'info', $txt . ' (verlengt automatisch)', 'domein' );
+				}
+			} elseif ( $days < 7 ) {
+				$add( 'red', $txt . ( false === $auto ? ', automatisch verlengen staat uit' : '' ), 'domein' );
+			} elseif ( $days < 30 ) {
+				$add( 'orange', $txt . ( false === $auto ? ', automatisch verlengen staat uit' : '' ), 'domein' );
 			}
+		}
+		if ( $w && ! empty( $w['status'] ) && preg_match( '/expir|verlop|quarant|cancel|opgezegd|delet|suspend|transfer.?out/i', $w['status'] ) ) {
+			$add( 'red', 'Status bij WNed: ' . $w['status'], 'domein' );
 		}
 		return $f;
 	}

@@ -349,10 +349,26 @@
 		if (c.contact) { lines.push(el('div', { text: c.contact })); }
 		if (c.email) { lines.push(el('div', {}, [mailLinks(c.email)])); }
 		if (c.tel) { lines.push(el('div', {}, [el('a', { href: 'tel:' + c.tel.replace(/[^0-9+]/g, ''), text: c.tel })])); }
-		lines.push(el('div', { class: 'ftws-muted', text: 'Verwerkersovereenkomst: ' + (c.avg === 'ja' ? 'getekend' : c.avg === 'nee' ? 'niet getekend' : 'onbekend') }));
+		lines.push(el('div', { class: 'ftws-muted', text: 'Verwerkersovereenkomst: ' + avgText(c) }));
 		if (c.notitie) { lines.push(el('div', { class: 'ftws-muted', text: c.notitie })); }
 		lines.forEach(function (l) { box.appendChild(l); });
 		return box;
+	}
+
+	function avgText(c) {
+		if (c.avg === 'ja') { return 'getekend' + (c.avg_datum ? ' op ' + c.avg_datum : '') + (c.avg_bron ? ' (' + c.avg_bron + ')' : ''); }
+		if (c.avg_open) { return 'uitgenodigd' + (c.avg_open !== 'ja' ? ' op ' + c.avg_open : '') + ', nog geen akkoord'; }
+		return c.avg === 'nee' ? 'niet getekend' : 'onbekend';
+	}
+
+	function wnedText(w) {
+		if (!w) { return ''; }
+		var t = ['geregistreerd via WNed'];
+		if (w.status) { t.push('status ' + w.status); }
+		if (w.auto_renew === true) { t.push('verlengt automatisch'); }
+		if (w.auto_renew === false) { t.push('verlengt niet automatisch'); }
+		if (typeof w.prijs === 'number') { t.push('inkoop ' + eur(w.prijs)); }
+		return t.join(', ');
 	}
 
 	function notesBlock(siteId) {
@@ -621,7 +637,8 @@
 			['Mail', (d.mail || 'geen') + (d.mx.length ? '  (' + d.mx.join(', ') + ')' : '')],
 			['SPF', d.spf_raw.join(' | ') || (d.mx.length ? 'ontbreekt' : '-')], ['DMARC', d.mx.length ? d.dmarc : '-'],
 			['SSL', d.ssl_days !== null ? d.ssl_days + ' dagen geldig' : '-'],
-			['Verloopt', typeof d.expires === 'number' ? 'over ' + d.expires + ' dagen' : d.expires]
+			['Verloopt', typeof d.expires === 'number' ? (d.expires < 0 ? 'verlopen' : 'over ' + d.expires + ' dagen') : d.expires],
+			['Registratie', d.wned ? wnedText(d.wned) : '']
 		]));
 		if (aliases && aliases.length) {
 			box.appendChild(el('h4', { text: 'Domeinen die hierheen verwijzen' }));
@@ -652,7 +669,10 @@
 		if (ck) { c.push(chip(ck, 'ftws-chip-ok', 'Cookies')); }
 		if (r.site && privacyText(r) === 'ja') { c.push(chip('Privacy ja', 'ftws-chip-ok')); }
 		if (r.site && r.privacy === 'nee') { c.push(chip('Geen privacypagina', 'ftws-chip-salmon')); }
-		if (r.site && r.avg === 'nee') { c.push(chip('Verwerkersovk. ontbreekt', 'ftws-chip-salmon')); }
+		var cl = r.klantnr && D.clients ? D.clients[r.klantnr] : null;
+		if (r.site && cl && cl.avg_open && cl.avg !== 'ja') { c.push(chip('Verwerkersovk. uitgenodigd', 'ftws-chip-cream')); }
+		else if (r.site && r.avg === 'nee') { c.push(chip('Verwerkersovk. ontbreekt', 'ftws-chip-salmon')); }
+		if (r.dom && r.dom.wned) { c.push(chip('WNed' + (r.dom.wned.auto_renew === false ? ' · niet auto' : ''), r.dom.wned.auto_renew === false ? 'ftws-chip-salmon' : 'ftws-chip-quiet', 'Registratie')); }
 		if (r.uptime && !r.uptime.up) { c.push(chip('plat sinds ' + fmtDateTime(r.uptime.since), 'ftws-chip-bad')); }
 		return el('div', { class: 'ftws-chips' }, c);
 	}
@@ -663,7 +683,7 @@
 		if (r.klant) { m.appendChild(el('strong', { text: r.klant })); if (r.klantnr) { m.appendChild(document.createTextNode(' #' + r.klantnr)); } }
 		if (r.dom && r.dom.ns && r.dom.ns[0]) { parts.push(r.dom.ns[0]); }
 		if (r.dom && r.dom.mail) { parts.push('mail ' + r.dom.mail); }
-		if (r.dom && typeof r.dom.expires === 'number') { parts.push('domein verloopt over ' + r.dom.expires + ' d'); }
+		if (r.dom && typeof r.dom.expires === 'number') { parts.push(r.dom.expires < 0 ? 'domein verlopen' : 'domein verloopt over ' + r.dom.expires + ' d'); }
 		if (r.uptime && r.uptime.up) { parts.push('online'); }
 		if (parts.length) { m.appendChild(document.createTextNode((r.klant ? ' · ' : '') + parts.join(' · '))); }
 		return m;
@@ -1076,6 +1096,7 @@
 		var rowsBox = el('div');
 		var total = el('div', { class: 'ftws-subtotal' });
 		var rows = [];
+		var presets = D.presets || [];
 		function upd() {
 			var sum = subsMonthly(rows.map(function (r) { return r.val(); }));
 			total.textContent = '';
@@ -1092,6 +1113,16 @@
 			var del = el('button', { type: 'button', class: 'ftws-ico', title: 'Regel verwijderen', 'aria-label': 'Regel verwijderen' }, [el('span', { class: 'dashicons dashicons-no-alt' })]);
 			t.value = x.type; d.value = x.omschrijving || ''; b.value = x.bedrag ? String(x.bedrag).replace('.', ',') : ''; p.value = x.periode; st.value = x.start || '';
 			var line = el('div', { class: 'ftws-subrow' }, [t, d, b, p, st, del]);
+			if (presets.length && !x.omschrijving) {
+				var ps = el('select', { class: 'ftws-preset', title: 'Prijs van ftweb.nl' }, [el('option', { value: '', text: 'Kies uit je prijzen (ftweb.nl)…' })].concat(presets.map(function (q, i) { return el('option', { value: String(i), text: q.label + ' · ' + eur(q.maand) + ' p/m' }); })));
+				ps.addEventListener('change', function () {
+					var q = presets[parseInt(ps.value, 10)];
+					if (!q) { return; }
+					t.value = q.type; d.value = q.label; b.value = String(q.maand).replace('.', ','); p.value = 'maand';
+					ps.remove(); upd();
+				});
+				line.insertBefore(ps, t);
+			}
 			var r = { el: line, val: function () { return { type: t.value, omschrijving: d.value.trim(), bedrag: b.value.replace(/\s/g, '').replace(',', '.'), periode: p.value, start: st.value }; } };
 			[t, d, b, p, st].forEach(function (i) { i.addEventListener('input', upd); i.addEventListener('change', upd); });
 			del.addEventListener('click', function () { line.remove(); rows = rows.filter(function (q) { return q !== r; }); upd(); });

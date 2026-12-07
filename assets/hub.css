@@ -194,3 +194,7 @@
 .ftws-modal .ftws-ico { border: 0; background: none; color: #6B7393; cursor: pointer; }
 @media (max-width: 960px) { .ftws-detail-grid { grid-template-columns: 1fr; } .ftws-card { grid-template-columns: auto 1fr; } .ftws-card-right { grid-column: 2; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .ftws-search { min-width: 200px; } }
 @media (max-width: 700px) { .ftws-subrow { grid-template-columns: 1fr 1fr; } }
+
+/* 1.4.0: koppeling met ftweb.nl */
+.ftws .ftws-chip-cream { background: var(--ftws-cream, #FFF7E9); border-color: var(--ftws-cream-line, #F2E2C4); color: #7A5A1E; }
+.ftws .ftws-subrow .ftws-preset { grid-column: 1 / -1; max-width: 420px; }

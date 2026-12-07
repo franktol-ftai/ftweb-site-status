@@ -1,0 +1,189 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Koppeling met ftweb.nl (plugin FTWeb Dashboard-koppeling): domeinen bij WNed,
+ * akkoorden op de verwerkersovereenkomst en abonnementsprijzen. Alleen lezen.
+ */
+class FTWS_Ftweb {
+
+	const OPT_CFG  = 'ftweb_status_ftweb';
+	const OPT_DATA = 'ftweb_status_ftweb_data';
+
+	public static function cfg() {
+		$c = get_option( self::OPT_CFG, array() );
+		return array(
+			'url' => isset( $c['url'] ) ? (string) $c['url'] : '',
+			'key' => isset( $c['key'] ) ? (string) $c['key'] : '',
+		);
+	}
+
+	public static function active() {
+		$c = self::cfg();
+		return '' !== $c['url'] && '' !== $c['key'];
+	}
+
+	public static function save_cfg( $url, $key ) {
+		$url = esc_url_raw( trim( (string) $url ) );
+		if ( $url && false === strpos( $url, '/wp-json/' ) && false === strpos( $url, 'rest_route=' ) ) {
+			$url = trailingslashit( $url ) . 'wp-json/ftw/v1/dashboard';
+		}
+		update_option(
+			self::OPT_CFG,
+			array(
+				'url' => $url,
+				'key' => preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $key ),
+			),
+			false
+		);
+	}
+
+	public static function data() {
+		$d = get_option( self::OPT_DATA );
+		return is_array( $d ) ? $d : array();
+	}
+
+	/** Gegevens ophalen. $fresh: ftweb.nl vraagt WNed opnieuw in plaats van de cache van een uur te gebruiken. */
+	public static function fetch( $fresh = false ) {
+		if ( ! self::active() ) {
+			return false;
+		}
+		$c   = self::cfg();
+		$url = $fresh ? add_query_arg( 'vers', '1', $c['url'] ) : $c['url'];
+		$res = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 25,
+				'headers' => array(
+					'X-FTWeb-Key' => $c['key'],
+					'Accept'      => 'application/json',
+				),
+			)
+		);
+		$old  = self::data();
+		$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+		$json = is_wp_error( $res ) ? null : json_decode( wp_remote_retrieve_body( $res ), true );
+		if ( 200 !== $code || ! is_array( $json ) ) {
+			$err = is_wp_error( $res ) ? FTWS_Util::short_error( $res->get_error_message() ) : ( 401 === $code ? 'sleutel klopt niet' : 'HTTP ' . $code );
+			update_option( self::OPT_DATA, array_merge( $old, array( 'error' => $err, 'tried' => time() ) ), false );
+			return false;
+		}
+		update_option(
+			self::OPT_DATA,
+			array(
+				'error'   => '',
+				'tried'   => time(),
+				'fetched' => time(),
+				'wned'    => isset( $json['wned'] ) && is_array( $json['wned'] ) ? $json['wned'] : array(),
+				'vok'     => isset( $json['vok'] ) && is_array( $json['vok'] ) ? $json['vok'] : array(),
+				'prijzen' => isset( $json['prijzen'] ) && is_array( $json['prijzen'] ) ? $json['prijzen'] : array(),
+			),
+			false
+		);
+		return true;
+	}
+
+	/** Domeinen bij WNed: domein => gegevens. */
+	public static function wned_map() {
+		$d   = self::data();
+		$out = array();
+		if ( ! empty( $d['wned']['domeinen'] ) ) {
+			foreach ( $d['wned']['domeinen'] as $x ) {
+				if ( ! empty( $x['domein'] ) ) {
+					$out[ FTWS_Util::bare_host( $x['domein'] ) ] = $x;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** Prijzen voor de keuzelijst bij abonnementen. */
+	public static function presets() {
+		$d   = self::data();
+		$out = array();
+		foreach ( isset( $d['prijzen'] ) ? (array) $d['prijzen'] : array() as $p ) {
+			if ( isset( $p['label'], $p['maand'] ) ) {
+				$out[] = array(
+					'type'  => in_array( $p['type'], FTWS_CRM::SUB_TYPES, true ) ? $p['type'] : 'overig',
+					'label' => sanitize_text_field( $p['label'] ),
+					'maand' => (float) $p['maand'],
+				);
+			}
+		}
+		return $out;
+	}
+
+	private static function norm( $s ) {
+		$s = strtolower( remove_accents( (string) $s ) );
+		$s = preg_replace( '/\b(b\.?v\.?|v\.?o\.?f\.?|vof|bv)\b/', '', $s );
+		return preg_replace( '/[^a-z0-9]/', '', $s );
+	}
+
+	/** Uitnodiging of akkoord voor een klant, gezocht op e-mail en daarna op naam. Akkoord gaat voor. */
+	public static function vok_for( $client ) {
+		$d = self::data();
+		if ( empty( $d['vok'] ) ) {
+			return null;
+		}
+		$mails = array_filter( array_map( 'trim', explode( ',', strtolower( isset( $client['email'] ) ? $client['email'] : '' ) ) ) );
+		$naam  = self::norm( isset( $client['naam'] ) ? $client['naam'] : '' );
+		$best  = null;
+		foreach ( $d['vok'] as $v ) {
+			$hit = ( $v['email'] && in_array( strtolower( $v['email'] ), $mails, true ) )
+				|| ( $naam && strlen( $naam ) > 3 && ( self::norm( $v['bedrijf'] ) === $naam || self::norm( $v['naam'] ) === $naam ) );
+			if ( ! $hit || 'revoked' === $v['status'] ) {
+				continue;
+			}
+			if ( ! $best || ( 'accepted' === $v['status'] && 'accepted' !== $best['status'] ) ) {
+				$best = $v;
+			}
+		}
+		return $best;
+	}
+
+	/** Vult de verwerkersovereenkomst aan vanuit ftweb.nl. Een handmatige keuze blijft staan, behalve 'leeg'. */
+	public static function apply_vok( $clients ) {
+		foreach ( $clients as $nr => $c ) {
+			$v = self::vok_for( $c );
+			if ( ! $v ) {
+				continue;
+			}
+			if ( 'accepted' === $v['status'] && ! empty( $v['akkoord'] ) ) {
+				$clients[ $nr ]['avg']       = 'ja';
+				$clients[ $nr ]['avg_datum'] = wp_date( 'j-n-Y', (int) $v['akkoord'] );
+				$clients[ $nr ]['avg_bron']  = 'ftweb.nl' . ( $v['versie'] ? ', versie ' . $v['versie'] : '' );
+			} elseif ( empty( $c['avg'] ) || 'nee' === $c['avg'] ) {
+				$clients[ $nr ]['avg_open'] = $v['uitgenodigd'] ? wp_date( 'j-n-Y', (int) $v['uitgenodigd'] ) : 'ja';
+			}
+		}
+		return $clients;
+	}
+
+	/** Statusregel voor de instellingen. */
+	public static function status_text() {
+		if ( ! self::active() ) {
+			return 'Niet ingesteld.';
+		}
+		$d = self::data();
+		if ( empty( $d['tried'] ) ) {
+			return 'Nog niet opgehaald.';
+		}
+		$t = array();
+		if ( ! empty( $d['error'] ) ) {
+			$t[] = 'Laatste poging ' . wp_date( 'j M H:i', $d['tried'] ) . ' mislukt: ' . $d['error'] . '.';
+		}
+		if ( ! empty( $d['fetched'] ) ) {
+			$w   = isset( $d['wned'] ) ? $d['wned'] : array();
+			$t[] = 'Opgehaald ' . wp_date( 'j M H:i', $d['fetched'] ) . ': '
+				. ( isset( $w['status'] ) && 'ok' === $w['status'] ? count( $w['domeinen'] ) . ' domeinen bij WNed' : 'WNed niet gelukt (' . ( isset( $w['foutcode'] ) ? $w['foutcode'] : '?' ) . ')' )
+				. ', ' . count( isset( $d['vok'] ) ? $d['vok'] : array() ) . ' verwerkersovereenkomsten, '
+				. count( isset( $d['prijzen'] ) ? $d['prijzen'] : array() ) . ' prijzen.';
+			if ( ! empty( $w['velden'] ) ) {
+				$t[] = 'Velden van WNed: ' . implode( ', ', array_map( 'sanitize_text_field', $w['velden'] ) ) . '.';
+			}
+		}
+		return implode( ' ', $t );
+	}
+}

@@ -711,7 +711,7 @@ class FTWS_Hub {
 	public static function dashboard_rows( $data ) {
 		$rows    = array();
 		$uptime  = FTWS_Uptime::state();
-		$clients = FTWS_CRM::clients();
+		$clients = FTWS_Ftweb::apply_vok( FTWS_CRM::clients() );
 		foreach ( self::sorted( $data ) as $s ) {
 			$rep    = ! empty( $s['ok'] ) ? $s['report'] : array();
 			$g      = function ( $k, $default = null ) use ( $rep ) {
