@@ -209,3 +209,14 @@ body.ftws-front { background: #F3F6FD; margin: 0; font-family: -apple-system, Bl
 .ftws-fronthead .ftws-h1 { margin: 0; }
 .ftws-frontuser { display: flex; align-items: center; gap: 8px; }
 body.ftws-front .nav-tab-wrapper { margin-bottom: 16px; }
+
+/* online/offline naast de domeinnaam */
+.ftws-online { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 999px; line-height: 1.6; white-space: nowrap; }
+.ftws-online i { position: relative; width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ftws-online.is-up { background: #E7F6EC; color: #23753D; }
+.ftws-online.is-up i { background: #35A85A; box-shadow: 0 0 0 0 rgba(53,168,90,.5); animation: ftws-pulse 2.4s ease-out infinite; }
+.ftws-online.is-down { background: #FDECEC; color: #B4232A; }
+.ftws-online.is-down i { width: 11px; height: 11px; background: transparent; border: 2px solid #E5484D; box-sizing: border-box; }
+.ftws-online.is-down i::after { content: ""; position: absolute; left: 50%; top: -1px; width: 2px; height: 11px; background: #E5484D; transform: translateX(-50%) rotate(45deg); }
+@keyframes ftws-pulse { 0% { box-shadow: 0 0 0 0 rgba(53,168,90,.45); } 70% { box-shadow: 0 0 0 6px rgba(53,168,90,0); } 100% { box-shadow: 0 0 0 0 rgba(53,168,90,0); } }
+@media (prefers-reduced-motion: reduce) { .ftws-online.is-up i { animation: none; } }

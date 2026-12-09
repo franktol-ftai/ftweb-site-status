@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.5.1
+### Verbeterd
+- Online of offline staat nu direct naast de domeinnaam: groen bolletje met "online", of rood doorgestreept rondje met "offline" (sinds wanneer staat in de tooltip)
+
 ### Opgelost
 - Abonnement toevoegen: de keuzelijst met je prijzen staat nu boven de regel, zodat de velden weer onder de juiste kopjes staan
 

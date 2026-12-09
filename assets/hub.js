@@ -679,7 +679,6 @@
 			var wl = 'WNed' + (r.dom.cancelled ? ' · opgezegd' : r.dom.wned.auto_renew === false ? ' · niet auto' : '');
 			c.push(chip(wl, r.dom.wned.auto_renew === false && !r.dom.cancelled ? 'ftws-chip-salmon' : 'ftws-chip-quiet', 'Registratie'));
 		}
-		if (r.uptime && !r.uptime.up) { c.push(chip('plat sinds ' + fmtDateTime(r.uptime.since), 'ftws-chip-bad')); }
 		return el('div', { class: 'ftws-chips' }, c);
 	}
 
@@ -690,7 +689,6 @@
 		if (r.dom && r.dom.ns && r.dom.ns[0]) { parts.push(r.dom.ns[0]); }
 		if (r.dom && r.dom.mail) { parts.push('mail ' + r.dom.mail); }
 		if (r.dom && typeof r.dom.expires === 'number') { parts.push(r.dom.expires < 0 ? 'domein verlopen' : 'domein verloopt over ' + r.dom.expires + ' d'); }
-		if (r.uptime && r.uptime.up) { parts.push('online'); }
 		if (parts.length) { m.appendChild(document.createTextNode((r.klant ? ' · ' : '') + parts.join(' · '))); }
 		return m;
 	}
@@ -738,6 +736,13 @@
 		return wrap;
 	}
 
+	function onlineBadge(u) {
+		if (u.up) {
+			return el('span', { class: 'ftws-online is-up', title: 'Bereikbaar sinds ' + fmtDateTime(u.since) + (u.fails ? ' (laatste check 1x mislukt)' : '') }, [el('i', { 'aria-hidden': 'true' }), 'online']);
+		}
+		return el('span', { class: 'ftws-online is-down', title: 'Offline sinds ' + fmtDateTime(u.since) + (u.error ? ': ' + u.error : '') }, [el('i', { 'aria-hidden': 'true' }), 'offline']);
+	}
+
 	function buildCard(r) {
 		var detail = null;
 		var more = el('button', { type: 'button', class: 'button-link ftws-more', text: 'Details ▾' });
@@ -749,6 +754,7 @@
 		]);
 		var url = r.site ? r.site.url : 'https://' + r.domain;
 		var title = el('div', { class: 'ftws-card-title' }, [el('a', { class: 'ftws-name', href: url, target: '_blank', rel: 'noopener', text: r.domain })]);
+		if (r.uptime) { title.appendChild(onlineBadge(r.uptime)); }
 		if (r.kind === 'redirect' && r.dom && r.dom.redirect) { title.appendChild(el('span', { class: 'ftws-muted', text: '→ ' + r.dom.redirect })); }
 		if (r.aliases.length) { title.appendChild(chip('+' + r.aliases.length + ' domein' + (r.aliases.length > 1 ? 'en' : ''), '', 'Verwijzen hierheen: ' + r.aliases.map(function (a) { return a.domain; }).join(', '))); }
 		var mid = el('div', { class: 'ftws-card-main' }, [title, cardChips(r), cardMeta(r), cardMoney(r)]);
