@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.5.2
+## 1.6.0
+### Nieuw
+- Maandrapport per klant: elke 1e van de maand staan concepten klaar onder Rapporten (je krijgt een melding)
+- Per rapport: wat goed gaat, wat er bijgehouden is (updates, nieuw certificaat), je logboek met bestede tijd, bereikbaarheid, snelheid en aandachtspunten in gewone taal met wat jij kunt doen
+- Nakijken voor versturen: punten verbergen, persoonlijke noot, testmail naar jezelf, per klant of alles tegelijk versturen
+- Snelheid per site (mobiel en desktop) via Google PageSpeed, met vergelijking met de vorige meting
+- Het dashboard houdt nu bij wat er per site verandert (plugin- en WordPress-updates, PHP-versie, SSL-certificaat)
+- Klantkaart: keuze of de klant het maandrapport ontvangt
+- Mail via je eigen mailbox (SMTP-gegevens in wp-config.php)
+
 ### Verbeterd
 - Online of offline staat nu direct naast de domeinnaam: groen bolletje met "online", of rood doorgestreept rondje met "offline" (sinds wanneer staat in de tooltip)
 

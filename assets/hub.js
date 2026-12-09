@@ -976,6 +976,7 @@
 		{ key: 'email', label: 'E-mail', help: 'Meerdere adressen? Scheid ze met een komma.' },
 		{ key: 'tel', label: 'Telefoon', type: 'tel' },
 		{ key: 'avg', label: 'Verwerkersovereenkomst akkoord', options: YESNO },
+		{ key: 'rapport', label: 'Maandrapport per mail', options: [{ value: '', label: 'Ja' }, { value: 'nee', label: 'Nee, niet sturen' }] },
 		{ key: 'notitie', label: 'Notitie over de klant', type: 'textarea' }
 	];
 
@@ -1086,7 +1087,7 @@
 		inputs.klantnummer.addEventListener('change', function () {
 			var c = (D.clients || {})[inputs.klantnummer.value.trim()];
 			if (!c) { return; }
-			['naam', 'contact', 'email', 'tel', 'avg', 'notitie'].forEach(function (k) { if (inputs[k]) { inputs[k].value = c[k] || ''; } });
+			['naam', 'contact', 'email', 'tel', 'avg', 'rapport', 'notitie'].forEach(function (k) { if (inputs[k]) { inputs[k].value = c[k] || ''; } });
 		});
 	}
 
@@ -1171,7 +1172,7 @@
 		var values = {
 			url: cfg ? cfg.url : '', key: cfg ? cfg.key : '', hosting: cfg ? cfg.hosting : '', contract: cfg ? cfg.contract : '',
 			cookies: cfg ? (cfg.cookies || '') : '', privacy: cfg ? (cfg.privacy || '') : '',
-			klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : ''), contact: c.contact || '', email: c.email || '', tel: c.tel || '', avg: c.avg || '', notitie: c.notitie || ''
+			klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : ''), contact: c.contact || '', email: c.email || '', tel: c.tel || '', avg: c.avg || '', rapport: c.rapport || '', notitie: c.notitie || ''
 		};
 		var paste = null;
 		if (!cfg) {
@@ -1226,7 +1227,7 @@
 		], { domain: domain || '', klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : '') }, function (data, fail) {
 			data.original = cfg ? cfg.domain : '';
 			var cl = (D.clients || {})[data.klantnummer];
-			if (cl) { ['contact', 'email', 'tel', 'avg', 'notitie'].forEach(function (k) { data[k] = cl[k] || ''; }); }
+			if (cl) { ['contact', 'email', 'tel', 'avg', 'rapport', 'notitie'].forEach(function (k) { data[k] = cl[k] || ''; }); }
 			editorPost('ftws_domain_save', data, function () { reloadTo('overzicht'); }, fail);
 		}, cfg ? function (close, msg) {
 			if (!window.confirm(domain + ' uit de domeinlijst verwijderen?')) { return; }
@@ -1237,7 +1238,7 @@
 
 	function openClientForm(nr) {
 		var c = nr ? (D.clients || {})[nr] : null;
-		var values = c ? { klantnummer: c.nr, naam: c.naam, contact: c.contact, email: c.email, tel: c.tel, avg: c.avg || '', notitie: c.notitie } : {};
+		var values = c ? { klantnummer: c.nr, naam: c.naam, contact: c.contact, email: c.email, tel: c.tel, avg: c.avg || '', rapport: c.rapport || '', notitie: c.notitie } : {};
 		modal(c ? 'Klant bewerken: ' + c.naam : 'Klant toevoegen', [{ title: 'Klant', fields: CLIENT_FIELDS }], values, function (data, fail) {
 			data.original = c ? c.nr : '';
 			editorPost('ftws_client_save', data, function () { reloadTo('klanten'); }, fail);

@@ -230,6 +230,8 @@ class FTWS_Hub {
 		}
 
 		update_option( self::OPT_SEEN, $seen_new, false );
+		$old_data = get_option( self::OPT_DATA );
+		FTWS_History::record( is_array( $old_data ) && ! empty( $old_data['sites'] ) ? $old_data['sites'] : array(), $results );
 		update_option(
 			self::OPT_DATA,
 			array(

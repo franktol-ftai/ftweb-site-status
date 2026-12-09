@@ -174,6 +174,13 @@ class FTWS_CRM {
 				'avg'     => isset( $p[6] ) && in_array( strtolower( $p[6] ), array( 'ja', 'nee' ), true ) ? strtolower( $p[6] ) : '',
 			);
 		}
+		// Instellingen die niet in de tekstregel staan behouden.
+		$old = self::clients();
+		foreach ( $out as $nr => $c ) {
+			if ( isset( $old[ $nr ]['rapport'] ) ) {
+				$out[ $nr ]['rapport'] = $old[ $nr ]['rapport'];
+			}
+		}
 		uksort( $out, 'strnatcasecmp' );
 		return $out;
 	}

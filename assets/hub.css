@@ -220,3 +220,25 @@ body.ftws-front .nav-tab-wrapper { margin-bottom: 16px; }
 .ftws-online.is-down i::after { content: ""; position: absolute; left: 50%; top: -1px; width: 2px; height: 11px; background: #E5484D; transform: translateX(-50%) rotate(45deg); }
 @keyframes ftws-pulse { 0% { box-shadow: 0 0 0 0 rgba(53,168,90,.45); } 70% { box-shadow: 0 0 0 6px rgba(53,168,90,0); } 100% { box-shadow: 0 0 0 0 rgba(53,168,90,0); } }
 @media (prefers-reduced-motion: reduce) { .ftws-online.is-up i { animation: none; } }
+
+/* Maandrapporten */
+.ftws-rhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 8px; }
+.ftws-rhead select { min-width: 200px; }
+.ftws-rtable { border-radius: 10px; overflow: hidden; border-color: var(--ftws-line, #DCE3F3); margin-bottom: 16px; }
+.ftws-rtable td { vertical-align: middle; }
+.ftws-rdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #8A93AD; flex: 0 0 auto; }
+.ftws-rdot-green { background: #35A85A; } .ftws-rdot-orange { background: #EFA23A; } .ftws-rdot-red { background: #E5484D; } .ftws-rdot-kans { background: #2F6BFF; }
+.ftws-rgrid { display: grid; grid-template-columns: minmax(0, 660px) minmax(280px, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .ftws-rgrid { grid-template-columns: 1fr; } }
+.ftws-rpreview iframe { width: 100%; height: 1400px; border: 1px solid var(--ftws-line, #DCE3F3); border-radius: 12px; background: #F3F6FD; }
+.ftws-rside { background: #fff; border: 1px solid var(--ftws-line, #DCE3F3); border-radius: 12px; padding: 16px 18px; position: sticky; top: 40px; }
+.ftws-rpoints { max-height: 420px; overflow: auto; border: 1px solid var(--ftws-line, #DCE3F3); border-radius: 8px; padding: 6px 10px; }
+.ftws-rpoint { display: flex; gap: 6px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid #EEF1F8; }
+.ftws-rpoint:last-child { border-bottom: 0; }
+.ftws-rpoint .ftws-rdot { margin-top: 6px; }
+.ftws-rbtns .button { margin: 0 4px 6px 0; }
+.ftws-rtitle { margin: 6px 0 12px; }
+.ftws-rsettings summary { cursor: pointer; }
+.ftws-rnotice { margin: 6px 0 12px !important; }
+.ftws-rpoint input[type=checkbox], .ftws-rsettings input[type=checkbox] { -webkit-appearance: checkbox; appearance: auto; width: 16px; height: 16px; margin: 3px 2px 0 0; flex: 0 0 auto; accent-color: #2F6BFF; }
+.ftws-rpoint input[type=checkbox]::before { content: none !important; }

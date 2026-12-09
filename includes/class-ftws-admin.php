@@ -246,6 +246,9 @@ class FTWS_Admin {
 		}
 		check_admin_referer( 'ftws' );
 		$action = sanitize_key( wp_unslash( $_POST['ftws_action'] ) );
+		if ( 0 === strpos( $action, 'report_' ) ) {
+			FTWS_Report::handle_post( $action ); // stuurt zelf terug en stopt
+		}
 		$page   = self::SETTINGS_SLUG;
 		$tab    = '';
 		$msg    = '';
@@ -566,6 +569,7 @@ class FTWS_Admin {
 			'overzicht'    => 'Domeinen & websites',
 			'klanten'      => 'Klanten',
 			'abonnementen' => 'Abonnementen',
+			'rapporten'    => 'Rapporten',
 			'instellingen' => 'Instellingen',
 		);
 		?>
@@ -613,6 +617,8 @@ class FTWS_Admin {
 				<div id="ftws-subscriptions"></div>
 			<?php elseif ( 'klanten' === $tab ) : ?>
 				<?php self::render_clients(); ?>
+			<?php elseif ( 'rapporten' === $tab ) : ?>
+				<?php FTWS_Report::render_tab(); ?>
 			<?php else : ?>
 				<?php self::render_hub_settings(); ?>
 			<?php endif; ?>

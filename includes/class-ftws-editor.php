@@ -57,6 +57,7 @@ class FTWS_Editor {
 			'tel'     => preg_replace( '/[^0-9+ ()-]/', '', self::field( 'tel', 40 ) ),
 			'notitie' => self::field( 'notitie', 500 ),
 			'avg'     => self::choice( 'avg', array( 'ja', 'nee' ) ),
+			'rapport' => self::choice( 'rapport', array( 'nee' ) ),
 		);
 		if ( $old_nr && $old_nr !== $nr ) {
 			unset( $clients[ $old_nr ] );

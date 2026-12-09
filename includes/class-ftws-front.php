@@ -159,6 +159,7 @@ class FTWS_Front {
 			'overzicht'    => 'Domeinen & websites',
 			'klanten'      => 'Klanten',
 			'abonnementen' => 'Abonnementen',
+			'rapporten'    => 'Rapporten',
 		);
 		if ( ! isset( $tabs[ $tab ] ) ) {
 			$tab = 'overzicht';
