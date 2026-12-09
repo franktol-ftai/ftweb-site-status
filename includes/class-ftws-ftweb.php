@@ -247,6 +247,7 @@ class FTWS_Ftweb {
 				$clients[ $nr ]['avg_bron']  = 'ftweb.nl' . ( $v['versie'] ? ', versie ' . $v['versie'] : '' );
 			} elseif ( empty( $c['avg'] ) || 'nee' === $c['avg'] ) {
 				$clients[ $nr ]['avg_open'] = $v['uitgenodigd'] ? wp_date( 'j-n-Y', (int) $v['uitgenodigd'] ) : 'ja';
+				$clients[ $nr ]['avg_link'] = isset( $v['link'] ) ? esc_url_raw( $v['link'] ) : '';
 			}
 		}
 		return $clients;

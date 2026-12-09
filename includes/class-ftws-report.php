@@ -249,6 +249,7 @@ class FTWS_Report {
 			'work'    => array(),
 			'minutes' => 0,
 			'points'  => array(),
+			'internal' => array(),
 		);
 		$site_hosts = array();
 
@@ -300,14 +301,35 @@ class FTWS_Report {
 			if ( $site['ssl'] && ! $has( 'ssl' ) ) {
 				$site['good'][] = 'De beveiligde verbinding (https) is in orde.';
 			}
-			if ( 'wordpress' === $type && $rep && ! $has( 'updates' ) && empty( $rep['core_update'] ) ) {
+			$pu = $rep ? self::pending_updates( $rep ) : null;
+			if ( 'wordpress' === $type && $rep && ! $pu['open'] && ! $pu['blocked'] ) {
 				$site['good'][] = 'WordPress' . ( $site['wp'] ? ' (' . $site['wp'] . ')' : '' ) . ', thema en plugins zijn bijgewerkt.';
 			}
 			if ( $site['php'] && ! $has( 'php' ) ) {
 				$site['good'][] = 'De server draait op PHP ' . FTWS_Util::minor( $site['php'] ) . ', een versie die nog volledig wordt ondersteund.';
 			}
 			$p_cookie = ! empty( $rep['privacy']['cookie'] ) || in_array( isset( $cfg['cookies'] ) ? $cfg['cookies'] : '', array( 'ja', 'cookiewall' ), true );
-			$p_page   = ! empty( $rep['privacy']['page'] ) || 'ja' === ( isset( $cfg['privacy'] ) ? $cfg['privacy'] : '' );
+			$p_manual = isset( $cfg['privacy'] ) ? $cfg['privacy'] : '';
+			$p_url    = ! empty( $rep['privacy']['page'] ) && 0 === strpos( (string) $rep['privacy']['page'], 'http' ) ? $rep['privacy']['page'] : '';
+			if ( 'static' === $type && ! empty( $rep['privacy']['page'] ) && ! $p_url ) {
+				$p_url = 0 === strpos( $rep['privacy']['page'], '/' ) ? untrailingslashit( $site['url'] ) . $rep['privacy']['page'] : trailingslashit( $site['url'] ) . $rep['privacy']['page'];
+			}
+			$p_ok     = $p_url && self::page_exists( $p_url );
+			$p_page   = 'nee' !== $p_manual && ( 'ja' === $p_manual || $p_ok );
+			if ( $p_url ) {
+				$out['internal'][] = $host . ': privacypagina ' . ( $p_ok ? 'gevonden op ' . $p_url : 'gemeld door de site (' . $p_url . '), maar die geeft geen pagina terug' ) . '. Klopt dat niet? Zet bij de site Privacypagina op ja of nee.';
+			}
+			$pend = $rep ? self::pending_updates( $rep ) : array(
+				'blocked' => array(),
+				'open'    => array(),
+			);
+			if ( $pend['open'] ) {
+				$out['internal'][] = $host . ': updates nog niet geïnstalleerd: ' . implode( ', ', $pend['open'] ) . '.';
+			}
+			if ( $pend['blocked'] ) {
+				$out['internal'][] = $host . ': updates geblokkeerd door de PHP-versie: ' . implode( ', ', $pend['blocked'] ) . '.';
+			}
+			$cfg['blocked'] = $pend['blocked'];
 			$scan     = isset( $s['cookies'] ) ? $s['cookies'] : null;
 			$p_cookie = $p_cookie || ( $scan && ! empty( $scan['banners'] ) );
 			if ( $p_cookie ) {
@@ -320,8 +342,16 @@ class FTWS_Report {
 			if ( $dom && ! empty( $dom['mx'] ) && empty( array_filter( $dom['flags'], function ( $f ) { return 'mail' === $f['cat'] && 'info' !== $f['level']; } ) ) ) { // phpcs:ignore
 				$site['good'][] = 'E-mail namens ' . $host . ' is beschermd tegen misbruik (SPF).';
 			}
-			if ( $dom && ! empty( $dom['wned']['auto_renew'] ) && empty( $dom['cancelled'] ) && ! empty( $dom['expires']['date'] ) ) {
+			$ren = self::hosting_renewal( $host );
+			if ( $ren ) {
+				$site['good'][] = 'Je abonnement ' . $ren['name'] . ' loopt door en wordt verlengd op ' . wp_date( 'j F Y', $ren['date'] ) . '.';
+			} elseif ( $dom && ! empty( $dom['wned']['auto_renew'] ) && empty( $dom['cancelled'] ) && ! empty( $dom['expires']['date'] ) && 'Extern' === ( isset( $cfg['hosting'] ) ? $cfg['hosting'] : '' ) ) {
 				$site['good'][] = 'Je domeinnaam ' . $host . ' verlengt automatisch (volgende keer ' . wp_date( 'j F Y', $dom['expires']['date'] ) . ').';
+			} elseif ( ! empty( $cfg['hosting'] ) && 'Extern' !== $cfg['hosting'] ) {
+				$out['internal'][] = $host . ': geen hostingabonnement met startdatum ingevuld, dus geen verlengdatum in het rapport.';
+			}
+			if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
+				$out['points'][] = self::point( $host . '|nieuw', 'kans', 'Tijd voor een nieuwe website?', $host . ' is gebouwd op techniek die niet meer wordt bijgewerkt. Daardoor kan de server niet over op een nieuwere, veiligere PHP-versie en kunnen updates niet meer allemaal worden geïnstalleerd. Een nieuwe website lost dat in één keer op: veilig, snel, goed te vinden in Google en prettig op de telefoon.', 'Ik denk graag met je mee over een nieuwe website. Beantwoord deze mail, dan plannen we een moment.' );
 			}
 			if ( $site['speed'] && null !== $site['speed']['mobile'] && $site['speed']['mobile'] >= 90 ) {
 				$site['good'][] = 'Je site is snel: score ' . $site['speed']['mobile'] . ' van de 100 op mobiel.';
@@ -330,6 +360,11 @@ class FTWS_Report {
 			// Aandachtspunten in klanttaal.
 			foreach ( self::site_points( $host, $type, $rep, $flags, $cfg, $dom, $up, $site['speed'], $scan, $p_cookie ) as $pt ) {
 				$out['points'][] = $pt;
+			}
+
+			// Privacypagina gemeld door de site, maar niet bereikbaar.
+			if ( $p_url && ! $p_ok && '' === $p_manual ) {
+				$out['points'][] = self::point( $host . '|privacyp', 'orange', 'Privacyverklaring niet gevonden', 'Ik vond op ' . $host . ' geen werkende privacyverklaring. Die is verplicht zodra je persoonsgegevens verwerkt, bijvoorbeeld via een contactformulier.' );
 			}
 
 			// Werk uit het logboek.
@@ -395,9 +430,19 @@ class FTWS_Report {
 			}
 		}
 		if ( $hosting_paid && 'ja' !== ( isset( $c['avg'] ) ? $c['avg'] : '' ) ) {
-			$out['points'][] = self::point( 'avg', 'orange', 'Verwerkersovereenkomst', 'Omdat ik je website host, verwerk ik gegevens voor jou. De AVG vraagt daarvoor een verwerkersovereenkomst, en die is nog niet getekend.', 'Ik stuur je een link waarmee je hem in een minuut online tekent.' );
+			$link            = ! empty( $c['avg_link'] ) ? $c['avg_link'] : '';
+			$out['points'][] = self::point( 'avg', 'orange', 'Verwerkersovereenkomst', 'Omdat ik je website host, verwerk ik gegevens voor jou. De AVG vraagt daarvoor een verwerkersovereenkomst, en die is nog niet getekend.' . ( $link ? ' Met de knop hieronder lees je hem en geef je in een minuut akkoord.' : '' ), '', $link, 'Verwerkersovereenkomst bekijken en akkoord geven' );
+			if ( ! $link ) {
+				$out['internal'][] = 'Geen openstaande uitnodiging voor de verwerkersovereenkomst gevonden op ftweb.nl. Maak er een aan en ververs dit rapport, dan komt er een knop in de mail.';
+			}
 		}
-		if ( $wordpress && ! $contract ) {
+		$redesign = false;
+		foreach ( $m['sites'] as $s ) {
+			if ( isset( $s['cfg']['advies'] ) && 'nieuw' === $s['cfg']['advies'] ) {
+				$redesign = true;
+			}
+		}
+		if ( $wordpress && ! $contract && ! $redesign ) {
 			$price           = self::maintenance_price();
 			$out['points'][] = self::point( 'contract', 'kans', 'Onderhoud uit handen geven', 'Ik houd je website nu in de gaten en waarschuw als er iets mis is. Met een onderhoudscontract voer ik ook de updates, back-ups en kleine aanpassingen voor je uit, zodat je er zelf geen omkijken naar hebt.', 'Onderhoudscontract' . ( $price ? ' vanaf ' . FTWS_Ftweb::eur( $price ) . ' per maand (excl. btw)' : '' ) . '. Laat het me weten, dan regel ik het.' );
 		}
@@ -420,8 +465,86 @@ class FTWS_Report {
 		return $out;
 	}
 
-	private static function point( $key, $level, $title, $text, $offer ) {
-		return compact( 'key', 'level', 'title', 'text', 'offer' );
+	private static function point( $key, $level, $title, $text, $offer = '', $link = '', $link_label = '' ) {
+		return compact( 'key', 'level', 'title', 'text', 'offer', 'link', 'link_label' );
+	}
+
+	/** Einde beveiligingsupdates per PHP-versie (php.net). */
+	const PHP_EOL = array(
+		'5.6' => '2018-12-31',
+		'7.0' => '2019-01-10',
+		'7.1' => '2019-12-01',
+		'7.2' => '2020-11-30',
+		'7.3' => '2021-12-06',
+		'7.4' => '2022-11-28',
+		'8.0' => '2023-11-26',
+		'8.1' => '2025-12-31',
+		'8.2' => '2026-12-31',
+		'8.3' => '2027-12-31',
+		'8.4' => '2028-12-31',
+	);
+
+	/** Volgende verlengdatum van het hostingabonnement van een domein (op basis van startdatum en periode). */
+	private static function hosting_renewal( $host ) {
+		$subs = FTWS_CRM::subs();
+		foreach ( isset( $subs[ $host ] ) ? $subs[ $host ] : array() as $sub ) {
+			if ( 'hosting' !== $sub['type'] || empty( $sub['start'] ) ) {
+				continue;
+			}
+			$d = DateTime::createFromFormat( '!Y-m-d', $sub['start'], wp_timezone() );
+			if ( ! $d ) {
+				continue;
+			}
+			$step  = 'jaar' === $sub['periode'] ? '+1 year' : ( 'kwartaal' === $sub['periode'] ? '+3 months' : '+1 month' );
+			$today = new DateTime( 'today', wp_timezone() );
+			$guard = 0;
+			while ( $d < $today && $guard++ < 600 ) {
+				$d->modify( $step );
+			}
+			return array(
+				'name' => $sub['omschrijving'] ? $sub['omschrijving'] : 'webhosting',
+				'date' => $d->getTimestamp(),
+			);
+		}
+		return null;
+	}
+
+	/** Updates die klaarstaan: [blocked => [...naam...], open => [...naam...]] (blocked = vraagt een nieuwere PHP-versie). */
+	private static function pending_updates( $rep ) {
+		$out = array(
+			'blocked' => array(),
+			'open'    => array(),
+		);
+		$php = isset( $rep['php_version'] ) ? FTWS_Util::minor( $rep['php_version'] ) : '';
+		foreach ( array( 'plugins', 'themes' ) as $key ) {
+			foreach ( isset( $rep[ $key ] ) ? (array) $rep[ $key ] : array() as $p ) {
+				if ( empty( $p['update'] ) ) {
+					continue;
+				}
+				$label = $p['name'] . ' ' . $p['update'];
+				if ( ! empty( $p['requires_php'] ) && $php && version_compare( $php, $p['requires_php'], '<' ) ) {
+					$out['blocked'][] = $label . ' (vraagt PHP ' . $p['requires_php'] . ')';
+				} else {
+					$out['open'][] = $label;
+				}
+			}
+		}
+		if ( ! empty( $rep['core_update'] ) ) {
+			$out['open'][] = 'WordPress ' . ( is_array( $rep['core_update'] ) && isset( $rep['core_update']['version'] ) ? $rep['core_update']['version'] : '' );
+		}
+		return $out;
+	}
+
+	/** Bestaat de gevonden privacypagina echt (200)? */
+	private static function page_exists( $url ) {
+		$r = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => 10,
+				'redirection' => 3,
+			)
+		);
+		return ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r );
 	}
 
 	private static function summarize_events( $events ) {
@@ -491,16 +614,25 @@ class FTWS_Report {
 					if ( isset( $seen[ $k ] ) ) {
 						break;
 					}
-					$out[]      = self::point( $k, $f['level'], 'Verouderde PHP-versie', $host . ' draait op PHP ' . FTWS_Util::minor( isset( $rep['php_version'] ) ? $rep['php_version'] : '' ) . '. Die versie krijgt (bijna) geen beveiligingsupdates meer. Een nieuwere versie is veiliger en meestal ook sneller.', 'Ik test je site op een nieuwe PHP-versie en zet hem daarna over.' );
+					$minor = FTWS_Util::minor( isset( $rep['php_version'] ) ? $rep['php_version'] : '' );
+					$eol   = isset( self::PHP_EOL[ $minor ] ) ? strtotime( self::PHP_EOL[ $minor ] ) : 0;
+					$txt   = $host . ' draait op PHP ' . $minor . ', de programmeertaal waarop WordPress werkt.';
+					if ( $eol && $eol < time() ) {
+						$txt .= ' Deze versie krijgt sinds ' . wp_date( 'F Y', $eol ) . ' geen beveiligingsupdates meer.';
+					} elseif ( $eol ) {
+						$txt .= ' Deze versie krijgt nog beveiligingsupdates tot ' . wp_date( 'j F Y', $eol ) . '.';
+					}
+					if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
+						$txt .= ' Overstappen op een nieuwere versie kan bij deze website niet zonder hem opnieuw te bouwen.';
+					}
+					if ( ! empty( $cfg['blocked'] ) ) {
+						$txt .= 1 === count( $cfg['blocked'] ) ? ' Daardoor kan een update van een onderdeel van je website niet worden geïnstalleerd.' : ' Daardoor kunnen ' . count( $cfg['blocked'] ) . ' updates van onderdelen van je website niet worden geïnstalleerd.';
+					}
+					$out[]      = self::point( $k, $f['level'], 'Verouderde PHP-versie', $txt );
 					$seen[ $k ] = 1;
 					break;
 				case 'updates':
-					if ( 'info' === $f['level'] || isset( $seen[ $k ] ) ) {
-						break;
-					}
-					$out[]      = self::point( $k, $f['level'], 'Updates', 'Op ' . $host . ' staan updates klaar die niet vanzelf worden geïnstalleerd.', $contract ? 'Die neem ik mee in het onderhoud.' : 'Ik kan ze veilig voor je installeren en de site daarna nalopen.' );
-					$seen[ $k ] = 1;
-					break;
+					break; // updates voert Frank zelf uit; staan alleen in de notities voor hem.
 				case 'privacy':
 					if ( preg_match( '/^Tracking/i', $t ) && ! $scan && ! $cookies_ok && ! isset( $seen[ $k . 'c' ] ) ) {
 						$what            = ! empty( $rep['privacy']['tracking'] ) ? implode( ', ', (array) $rep['privacy']['tracking'] ) : 'statistieken of advertentiecookies';
@@ -788,22 +920,29 @@ class FTWS_Report {
 		// Aandachtspunten en kansen.
 		$att  = array_filter( $points, function ( $p ) { return 'kans' !== $p['level']; } ); // phpcs:ignore
 		$kans = array_filter( $points, function ( $p ) { return 'kans' === $p['level']; } ); // phpcs:ignore
+		$button = function ( $p ) use ( $e ) {
+			if ( empty( $p['link'] ) ) {
+				return '';
+			}
+			return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 2px;"><tr><td style="background:#2F6BFF;border-radius:8px;"><a href="' . esc_url( $p['link'] ) . '" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;">' . $e( $p['link_label'] ? $p['link_label'] : 'Bekijken' ) . '</a></td></tr></table>';
+		};
 		if ( $att ) {
-			$x = '<div style="font-size:16px;font-weight:700;margin:0 0 4px;">Waar nog winst zit</div><div style="font-size:13px;color:' . $mut . ';margin:0 0 12px;">Met wat ik daarin voor je kan doen.</div>';
+			$x = '<div style="font-size:16px;font-weight:700;margin:0 0 4px;">Aandachtspunten</div><div style="font-size:13px;color:' . $mut . ';margin:0 0 12px;">Notities uit de maandelijkse controle van je website.</div>';
 			foreach ( $att as $p ) {
 				$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border-left:4px solid ' . $col[ $p['level'] ] . ';"><tr><td style="padding:2px 0 2px 12px;">';
 				$x .= '<div style="font-size:15px;font-weight:700;">' . $e( $p['title'] ) . '</div>';
-				$x .= '<div style="font-size:14px;line-height:1.55;margin:2px 0 4px;">' . $e( $p['text'] ) . '</div>';
-				$x .= '<div style="font-size:14px;line-height:1.55;color:#2F6BFF;"><strong>Wat ik kan doen:</strong> ' . $e( $p['offer'] ) . '</div>';
+				$x .= '<div style="font-size:14px;line-height:1.55;margin:2px 0 0;">' . $e( $p['text'] ) . '</div>';
+				$x .= $button( $p );
 				$x .= '</td></tr></table>';
 			}
-			$h .= $card( $x, '#FDEEEA', '#F6CFC6' );
+			$h .= $card( $x, '#EEF7F1', '#CDE6D5' );
 		}
 		foreach ( $kans as $p ) {
 			$x  = '<div style="font-size:16px;font-weight:700;margin:0 0 6px;">' . $e( $p['title'] ) . '</div>';
 			$x .= '<div style="font-size:14px;line-height:1.6;margin:0 0 6px;">' . $e( $p['text'] ) . '</div>';
 			$x .= '<div style="font-size:14px;line-height:1.6;font-weight:700;">' . $e( $p['offer'] ) . '</div>';
-			$h .= $card( $x, '#FFF7E9', '#F2E2C4' );
+			$x .= $button( $p );
+			$h .= $card( $x, '#F0F2FC', '#D7DCF4' );
 		}
 
 		// Losse domeinen.
@@ -1066,7 +1205,7 @@ class FTWS_Report {
 				$st    = 'verzonden' === $r['status'] ? 'Verzonden ' . wp_date( 'j M H:i', $r['sent_at'] ) : ( 'overgeslagen' === $r['status'] ? 'Overgeslagen' . ( $r['reason'] ? ' (' . $r['reason'] . ')' : '' ) : 'Concept' );
 				echo '<tr><td><strong>' . esc_html( $d['client']['naam'] ) . '</strong> <span class="ftws-muted">#' . esc_html( $k ) . '</span></td>';
 				echo '<td>' . esc_html( $hosts ) . '</td>';
-				echo '<td><span class="ftws-rdot ftws-rdot-' . esc_attr( $d['level'] ) . '"></span>' . esc_html( $lvl[ $d['level'] ] ) . ' · ' . (int) $npts . ' punt(en)' . ( $d['minutes'] ? ' · ' . esc_html( self::fmt_minutes( $d['minutes'] ) ) : '' ) . '</td>';
+				echo '<td><span class="ftws-rdot ftws-rdot-' . esc_attr( $d['level'] ) . '"></span>' . esc_html( $lvl[ $d['level'] ] ) . ' · ' . (int) $npts . ' punt(en)' . ( $d['minutes'] ? ' · ' . esc_html( self::fmt_minutes( $d['minutes'] ) ) : '' ) . ( ! empty( $d['internal'] ) ? ' · <strong>' . count( $d['internal'] ) . ' notitie(s) voor jou</strong>' : '' ) . '</td>';
 				echo '<td>' . esc_html( $r['to'] ? $r['to'] : '-' ) . '</td>';
 				echo '<td>' . esc_html( $st ) . '</td>';
 				echo '<td class="ftws-ractions"><a class="button" href="' . esc_url( self::url( array( 'p' => $p, 'k' => $k ) ) ) . '">' . ( 'verzonden' === $r['status'] ? 'Bekijken' : 'Nakijken' ) . '</a></td></tr>';
@@ -1083,6 +1222,13 @@ class FTWS_Report {
 		echo '<h2 class="ftws-rtitle">' . esc_html( $d['client']['naam'] ) . ' <span class="ftws-muted">#' . esc_html( $nr ) . ' · ' . esc_html( self::subject( $r ) ) . '</span></h2>';
 		if ( $sent ) {
 			echo '<div class="notice notice-success inline"><p>Verstuurd op ' . esc_html( wp_date( 'j F Y H:i', $r['sent_at'] ) ) . ' naar ' . esc_html( isset( $r['sent_to'] ) ? $r['sent_to'] : $r['to'] ) . '.</p></div>';
+		}
+		if ( ! empty( $d['internal'] ) ) {
+			echo '<div class="ftws-box ftws-rinternal"><strong>Alleen voor jou</strong> <span class="ftws-muted">(staat niet in de mail)</span><ul>';
+			foreach ( $d['internal'] as $n ) {
+				echo '<li>' . esc_html( $n ) . '</li>';
+			}
+			echo '</ul></div>';
 		}
 		echo '<div class="ftws-rgrid"><div class="ftws-rpreview"><iframe title="Voorbeeld van de mail" srcdoc="' . esc_attr( self::html( $r ) ) . '"></iframe></div><div class="ftws-rside">';
 		if ( ! $sent ) {

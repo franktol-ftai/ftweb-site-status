@@ -449,6 +449,17 @@ class FTWS_Admin {
 				'privacy'     => isset( $p[7] ) && in_array( strtolower( $p[7] ), array( 'ja', 'nee' ), true ) ? strtolower( $p[7] ) : '',
 			);
 		}
+		// Velden die niet in de tekstregel staan (advies) behouden.
+		$old = array();
+		foreach ( FTWS_Hub::sites_config() as $s ) {
+			$old[ FTWS_Util::site_id( FTWS_Static::base_url( $s['url'] ) ) ] = $s;
+		}
+		foreach ( $out as $i => $s ) {
+			$id = FTWS_Util::site_id( FTWS_Static::base_url( $s['url'] ) );
+			if ( ! empty( $old[ $id ]['advies'] ) ) {
+				$out[ $i ]['advies'] = $old[ $id ]['advies'];
+			}
+		}
 		return $out;
 	}
 

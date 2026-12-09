@@ -252,6 +252,7 @@ class FTWS_Hub {
 			'klant'       => isset( $site['klant'] ) ? $site['klant'] : '',
 			'klantnummer' => isset( $site['klantnummer'] ) ? $site['klantnummer'] : '',
 			'contract'    => isset( $site['contract'] ) ? $site['contract'] : '',
+			'advies'      => isset( $site['advies'] ) ? $site['advies'] : '',
 		);
 	}
 

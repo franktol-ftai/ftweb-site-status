@@ -9,6 +9,12 @@
 - Het dashboard houdt nu bij wat er per site verandert (plugin- en WordPress-updates, PHP-versie, SSL-certificaat)
 - Cookies en diensten van derden per site: homepage en contactpagina worden gescand op o.a. YouTube, Google Maps, Meta Pixel, LinkedIn, Hotjar, Google Analytics, reCAPTCHA en Google Fonts, met per dienst de cookies en of er toestemming nodig is
 - Waarschuwing als er cookies zonder toestemming zijn en geen cookiemelding gevonden is; in het maandrapport staat welke diensten het zijn
+- Aandachtspunten in het maandrapport zijn feitelijke notities, zonder aanbod eronder
+- Verwerkersovereenkomst in het maandrapport met een knop naar de persoonlijke akkoordpagina op ftweb.nl
+- Website-instelling "Nieuwe website adviseren": een aparte kaart in het rapport, en bij PHP de uitleg dat bijwerken zonder nieuwe site niet kan
+- Bij hostingklanten noemt het rapport het hostingabonnement met de volgende verlengdatum (uit de startdatum van het abonnement) in plaats van de domeinnaam
+- Updates staan niet meer in het rapport; je ziet ze bij het nakijken onder "Alleen voor jou", ook updates die een nieuwere PHP-versie vragen
+- Een privacypagina telt alleen als hij echt bereikbaar is
 - Klantkaart: keuze of de klant het maandrapport ontvangt
 - Mail via je eigen mailbox (SMTP-gegevens in wp-config.php)
 

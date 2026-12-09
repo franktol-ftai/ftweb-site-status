@@ -260,6 +260,7 @@ class FTWS_Agent {
 				'version'     => $p['Version'],
 				'active'      => is_plugin_active( $file ),
 				'update'      => ( $has && ! empty( $item->new_version ) ) ? $item->new_version : null,
+				'requires_php' => ( $has && ! empty( $item->requires_php ) ) ? (string) $item->requires_php : '',
 				'auto_update' => $auto,
 				'known'       => null !== $item,
 				'own'         => self::is_own( $p, $slug ),
@@ -313,6 +314,7 @@ class FTWS_Agent {
 				'active'      => ( $stylesheet === $ss || $stylesheet === $tpl ),
 				'role'        => $stylesheet === $ss ? ( $ss === $tpl ? 'actief' : 'child' ) : ( $stylesheet === $tpl ? 'parent' : '' ),
 				'update'      => ( $has && ! empty( $item['new_version'] ) ) ? $item['new_version'] : null,
+				'requires_php' => ( $has && ! empty( $item['requires_php'] ) ) ? (string) $item['requires_php'] : '',
 				'auto_update' => $auto,
 				'known'       => null !== $item,
 			);

@@ -126,6 +126,7 @@ class FTWS_Editor {
 			'contract'    => self::choice( 'contract', array( 'ja', 'nee' ) ),
 			'cookies'     => self::choice( 'cookies', array( 'ja', 'nee', 'cookiewall' ) ),
 			'privacy'     => self::choice( 'privacy', array( 'ja', 'nee' ) ),
+			'advies'      => self::choice( 'advies', array( 'nieuw' ) ),
 		);
 		if ( null === $pos ) {
 			$sites[] = $entry;

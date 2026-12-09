@@ -252,3 +252,6 @@ body.ftws-front .nav-tab-wrapper { margin-bottom: 16px; }
 .ftws-chip.ftws-consent-mogelijk { background: #FFF7E9; border-color: #F2E2C4; color: #7A5A1E; }
 .ftws-chip.ftws-consent-nee { background: #EEF1F8; color: #6B7393; }
 .ftws-cookienote { font-size: 12px; margin: 10px 0 0; }
+.ftws-rinternal { background: #FFF7E9; border-color: #F2E2C4; margin: 0 0 14px; }
+.ftws-rinternal ul { margin: 6px 0 0 18px; list-style: disc; }
+.ftws-rinternal li { margin: 3px 0; }

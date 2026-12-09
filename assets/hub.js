@@ -1212,7 +1212,7 @@
 		var nr = cfg ? (cfg.klantnummer || '') : '';
 		var c = (D.clients || {})[nr] || {};
 		var values = {
-			url: cfg ? cfg.url : '', key: cfg ? cfg.key : '', hosting: cfg ? cfg.hosting : '', contract: cfg ? cfg.contract : '',
+			url: cfg ? cfg.url : '', key: cfg ? cfg.key : '', hosting: cfg ? cfg.hosting : '', contract: cfg ? cfg.contract : '', advies: cfg ? (cfg.advies || '') : '',
 			cookies: cfg ? (cfg.cookies || '') : '', privacy: cfg ? (cfg.privacy || '') : '',
 			klantnummer: nr, naam: c.naam || (cfg ? cfg.klant : ''), contact: c.contact || '', email: c.email || '', tel: c.tel || '', avg: c.avg || '', rapport: c.rapport || '', notitie: c.notitie || ''
 		};
@@ -1226,7 +1226,8 @@
 				{ key: 'url', label: 'Adres', placeholder: 'https://voorbeeld.nl', wide: true, help: 'Statische site: adres van het statusbestand, bijv. https://voorbeeld.nl/ftweb-status.php' },
 				{ key: 'key', label: 'Sleutel', wide: true, help: 'Staat op de site onder Instellingen > FTWeb Site Status' },
 				{ key: 'hosting', label: 'Hosting', options: hostingOptions() },
-				{ key: 'contract', label: 'Onderhoudscontract', options: YESNO }
+				{ key: 'contract', label: 'Onderhoudscontract', options: YESNO },
+				{ key: 'advies', label: 'Advies in maandrapport', options: [{ value: '', label: 'Geen' }, { value: 'nieuw', label: 'Nieuwe website adviseren' }], help: 'Voor sites die technisch niet meer bij te werken zijn (bijv. een verouderd thema).' }
 			] },
 			{ title: 'Privacy', intro: hint, fields: [
 				{ key: 'cookies', label: 'Bevat cookies', options: [{ value: '', label: 'Onbekend' }, { value: 'ja', label: 'Ja' }, { value: 'nee', label: 'Nee' }, { value: 'cookiewall', label: 'Cookiewall' }] },
