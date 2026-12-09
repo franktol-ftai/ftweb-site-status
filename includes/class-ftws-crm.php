@@ -113,6 +113,10 @@ class FTWS_CRM {
 			$period = isset( $row['periode'] ) && in_array( $row['periode'], self::SUB_PERIODS, true ) ? $row['periode'] : 'maand';
 			$amount = isset( $row['bedrag'] ) ? (float) str_replace( array( '€', ' ', ',' ), array( '', '', '.' ), (string) $row['bedrag'] ) : 0;
 			$start  = isset( $row['start'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $row['start'] ) ? $row['start'] : '';
+			$renew  = '';
+			if ( isset( $row['renew'] ) && preg_match( '/^\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*$/', (string) $row['renew'], $rm ) && checkdate( (int) $rm[2], (int) $rm[1], 2024 ) ) {
+				$renew = sprintf( '%02d-%02d', $rm[1], $rm[2] );
+			}
 			$desc   = isset( $row['omschrijving'] ) ? mb_substr( sanitize_text_field( $row['omschrijving'] ), 0, 120 ) : '';
 			if ( $amount <= 0 && '' === $desc ) {
 				continue; // lege regel
@@ -123,6 +127,7 @@ class FTWS_CRM {
 				'bedrag'       => round( max( 0, $amount ), 2 ),
 				'periode'      => $period,
 				'start'        => $start,
+				'renew'        => $renew,
 			);
 		}
 		return $out;

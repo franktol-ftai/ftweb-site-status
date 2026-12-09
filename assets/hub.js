@@ -749,7 +749,7 @@
 			box.appendChild(el('p', { class: 'ftws-muted', text: 'Nog geen abonnementen ingevuld.' }));
 		} else {
 			box.appendChild(kv(r.subs.map(function (x) {
-				return [x.omschrijving || TYPE_LABEL[x.type], eur(parseFloat(x.bedrag) || 0) + ' ' + PERIOD_SHORT[x.periode] + (x.start ? ' · sinds ' + x.start.split('-').reverse().join('-') : '')];
+				return [x.omschrijving || TYPE_LABEL[x.type], eur(parseFloat(x.bedrag) || 0) + ' ' + PERIOD_SHORT[x.periode] + (x.renew ? ' · verlengt ' + x.renew : '')];
 			})));
 			box.appendChild(el('p', { class: 'ftws-subtotal' }, [el('strong', { text: 'Totaal ' + eur(subsMonthly(r.subs)) + ' per maand' }), el('span', { class: 'ftws-muted', text: ' (excl. btw)' })]));
 		}
@@ -979,7 +979,7 @@
 				{ label: 'Omschrijving', render: function (r) { return r.l.sub.omschrijving; }, sort: function (r) { return r.l.sub.omschrijving; } },
 				{ label: 'Bedrag', render: function (r) { return eur(parseFloat(r.l.sub.bedrag) || 0) + ' ' + PERIOD_SHORT[r.l.sub.periode]; }, sort: function (r) { return 100000 + (parseFloat(r.l.sub.bedrag) || 0); } },
 				{ label: 'Per maand', render: function (r) { return eur(r.l.pm); }, sort: function (r) { return 100000 + r.l.pm; } },
-				{ label: 'Sinds', render: function (r) { return r.l.sub.start ? r.l.sub.start.split('-').reverse().join('-') : ''; }, sort: function (r) { return r.l.sub.start; } },
+				{ label: 'Verlengt op', render: function (r) { return r.l.sub.renew || ''; }, sort: function (r) { var v = (r.l.sub.renew || '').split('-'); return v.length === 2 ? v[1] + v[0] : ''; } },
 				{ label: '', render: function (r) { return iconBtn('dashicons-edit', 'Bewerken', { type: 'button', onclick: editFor(r.l.row) }); }, cls: 'ftws-col-act' }
 			],
 			noLevels: true,
@@ -992,7 +992,7 @@
 				{ label: 'Bedrag excl. btw', value: function (r) { return String(r.l.sub.bedrag).replace('.', ','); } },
 				{ label: 'Periode', value: function (r) { return r.l.sub.periode; } },
 				{ label: 'Per maand', value: function (r) { return r.l.pm.toFixed(2).replace('.', ','); } },
-				{ label: 'Startdatum', value: function (r) { return r.l.sub.start; } }
+				{ label: 'Verlengt op', value: function (r) { return r.l.sub.renew || ''; } }
 			]
 		});
 	}
@@ -1153,7 +1153,7 @@
 	/** Herhaalbare regels voor abonnementen in een formulier. */
 	function subsEditor(list) {
 		var wrap = el('div', { class: 'ftws-subs' });
-		var head = el('div', { class: 'ftws-subrow ftws-subhead' }, ['Type', 'Omschrijving', 'Bedrag (excl.)', 'Periode', 'Startdatum', ''].map(function (t) { return el('span', { text: t }); }));
+		var head = el('div', { class: 'ftws-subrow ftws-subhead' }, ['Type', 'Omschrijving', 'Bedrag (excl.)', 'Periode', 'Verlengt op', ''].map(function (t) { return el('span', { text: t }); }));
 		var rowsBox = el('div');
 		var total = el('div', { class: 'ftws-subtotal' });
 		var rows = [];
@@ -1170,9 +1170,9 @@
 			var d = el('input', { type: 'text', placeholder: 'bijv. Hosting Plus' });
 			var b = el('input', { type: 'text', inputmode: 'decimal', placeholder: '0,00' });
 			var p = el('select', {}, SUB_PERIODS.map(function (o) { return el('option', { value: o.value, text: o.label }); }));
-			var st = el('input', { type: 'date' });
+			var st = el('input', { type: 'text', placeholder: 'dd-mm', title: 'Dag en maand van de verlenging, bijv. 01-04', maxlength: 5 });
 			var del = el('button', { type: 'button', class: 'ftws-ico', title: 'Regel verwijderen', 'aria-label': 'Regel verwijderen' }, [el('span', { class: 'dashicons dashicons-no-alt' })]);
-			t.value = x.type; d.value = x.omschrijving || ''; b.value = x.bedrag ? String(x.bedrag).replace('.', ',') : ''; p.value = x.periode; st.value = x.start || '';
+			t.value = x.type; d.value = x.omschrijving || ''; b.value = x.bedrag ? String(x.bedrag).replace('.', ',') : ''; p.value = x.periode; st.value = x.renew || (x.start ? x.start.slice(8, 10) + '-' + x.start.slice(5, 7) : '');
 			var line = el('div', { class: 'ftws-subrow' }, [t, d, b, p, st, del]);
 			var block = el('div', { class: 'ftws-subblock' });
 			if (presets.length && !x.omschrijving) {
@@ -1186,7 +1186,7 @@
 				block.appendChild(ps);
 			}
 			block.appendChild(line);
-			var r = { el: line, val: function () { return { type: t.value, omschrijving: d.value.trim(), bedrag: b.value.replace(/\s/g, '').replace(',', '.'), periode: p.value, start: st.value }; } };
+			var r = { el: line, val: function () { return { type: t.value, omschrijving: d.value.trim(), bedrag: b.value.replace(/\s/g, '').replace(',', '.'), periode: p.value, start: x.start || '', renew: st.value.trim() }; } };
 			[t, d, b, p, st].forEach(function (i) { i.addEventListener('input', upd); i.addEventListener('change', upd); });
 			del.addEventListener('click', function () { block.remove(); rows = rows.filter(function (q) { return q !== r; }); upd(); });
 			rows.push(r);

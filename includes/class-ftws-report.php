@@ -348,7 +348,7 @@ class FTWS_Report {
 			} elseif ( $dom && ! empty( $dom['wned']['auto_renew'] ) && empty( $dom['cancelled'] ) && ! empty( $dom['expires']['date'] ) && 'Extern' === ( isset( $cfg['hosting'] ) ? $cfg['hosting'] : '' ) ) {
 				$site['good'][] = 'Je domeinnaam ' . $host . ' verlengt automatisch (volgende keer ' . wp_date( 'j F Y', $dom['expires']['date'] ) . ').';
 			} elseif ( ! empty( $cfg['hosting'] ) && 'Extern' !== $cfg['hosting'] ) {
-				$out['internal'][] = $host . ': geen hostingabonnement met startdatum ingevuld, dus geen verlengdatum in het rapport.';
+				$out['internal'][] = $host . ': geen verlengdatum ingevuld bij het hostingabonnement, dus geen verlengdatum in het rapport.';
 			}
 			if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
 				$out['points'][] = self::point( $host . '|nieuw', 'kans', 'Tijd voor een nieuwe website?', $host . ' is gebouwd op techniek die niet meer wordt bijgewerkt. Daardoor kan de server niet over op een nieuwere, veiligere PHP-versie en kunnen updates niet meer allemaal worden geïnstalleerd. Een nieuwe website lost dat in één keer op: veilig, snel, goed te vinden in Google en prettig op de telefoon.', 'Ik denk graag met je mee over een nieuwe website. Beantwoord deze mail, dan plannen we een moment.' );
@@ -488,18 +488,43 @@ class FTWS_Report {
 	private static function hosting_renewal( $host ) {
 		$subs = FTWS_CRM::subs();
 		foreach ( isset( $subs[ $host ] ) ? $subs[ $host ] : array() as $sub ) {
-			if ( 'hosting' !== $sub['type'] || empty( $sub['start'] ) ) {
+			if ( 'hosting' !== $sub['type'] ) {
 				continue;
 			}
-			$d = DateTime::createFromFormat( '!Y-m-d', $sub['start'], wp_timezone() );
-			if ( ! $d ) {
-				continue;
-			}
-			$step  = 'jaar' === $sub['periode'] ? '+1 year' : ( 'kwartaal' === $sub['periode'] ? '+3 months' : '+1 month' );
 			$today = new DateTime( 'today', wp_timezone() );
-			$guard = 0;
-			while ( $d < $today && $guard++ < 600 ) {
-				$d->modify( $step );
+			if ( ! empty( $sub['renew'] ) ) {
+				// Verlengdatum als dag-maand (bijv. 01-04): eerstvolgende keer vanaf vandaag.
+				list( $dd, $mm ) = array_map( 'intval', explode( '-', $sub['renew'] ) );
+				$d               = new DateTime( 'today', wp_timezone() );
+				if ( 'maand' === $sub['periode'] ) {
+					$d->setDate( (int) $d->format( 'Y' ), (int) $d->format( 'n' ), min( $dd, (int) $d->format( 't' ) ) );
+					if ( $d < $today ) {
+						$d->modify( 'first day of next month' );
+						$d->setDate( (int) $d->format( 'Y' ), (int) $d->format( 'n' ), min( $dd, (int) $d->format( 't' ) ) );
+					}
+				} else {
+					$d->setDate( (int) $d->format( 'Y' ), $mm, $dd );
+					$step = 'kwartaal' === $sub['periode'] ? '+3 months' : '+1 year';
+					if ( 'kwartaal' === $sub['periode'] ) {
+						$d->modify( '-1 year' );
+					}
+					$guard = 0;
+					while ( $d < $today && $guard++ < 10 ) {
+						$d->modify( $step );
+					}
+				}
+			} elseif ( ! empty( $sub['start'] ) ) {
+				$d = DateTime::createFromFormat( '!Y-m-d', $sub['start'], wp_timezone() );
+				if ( ! $d ) {
+					continue;
+				}
+				$step  = 'jaar' === $sub['periode'] ? '+1 year' : ( 'kwartaal' === $sub['periode'] ? '+3 months' : '+1 month' );
+				$guard = 0;
+				while ( $d < $today && $guard++ < 600 ) {
+					$d->modify( $step );
+				}
+			} else {
+				continue;
 			}
 			return array(
 				'name' => $sub['omschrijving'] ? $sub['omschrijving'] : 'webhosting',

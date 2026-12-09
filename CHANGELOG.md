@@ -4,7 +4,8 @@
 ### Verbeterd
 - Maandrapport: aandachtspunten zijn nu feitelijke notities, zonder aanbod eronder
 - Maandrapport: lichtgroene kaart voor de aandachtspunten en lichtblauwe kaarten voor onderhoud en advies
-- Bij hostingklanten noemt het rapport het hostingabonnement met de volgende verlengdatum in plaats van de domeinnaam (vul daarvoor de startdatum van het abonnement in)
+- Bij hostingklanten noemt het rapport het hostingabonnement met de volgende verlengdatum in plaats van de domeinnaam
+- Abonnementen: in plaats van een startdatum vul je nu de verlengdatum in als dag en maand (bijv. 01-04). Bestaande startdatums worden omgezet
 - Updates staan niet meer in het rapport. Bij het nakijken zie je ze onder "Alleen voor jou", ook updates die een nieuwere PHP-versie vragen
 - De PHP-notitie noemt sinds wanneer de versie geen beveiligingsupdates meer krijgt, en of er daardoor updates blijven liggen
 
