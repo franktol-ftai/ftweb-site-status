@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+### Verbeterd
+- Maandrapport: kortere zin bij de verlenging ("Je abonnement … wordt verlengd op …")
+
 ## 1.6.1
 ### Verbeterd
 - Maandrapport: aandachtspunten zijn nu feitelijke notities, zonder aanbod eronder
