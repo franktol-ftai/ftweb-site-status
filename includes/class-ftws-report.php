@@ -344,7 +344,7 @@ class FTWS_Report {
 			}
 			$ren = self::hosting_renewal( $host );
 			if ( $ren ) {
-				$site['good'][] = 'Je abonnement ' . $ren['name'] . ' loopt door en wordt verlengd op ' . wp_date( 'j F Y', $ren['date'] ) . '.';
+				$site['good'][] = 'Je abonnement ' . $ren['name'] . ' wordt verlengd op ' . wp_date( 'j F Y', $ren['date'] ) . '.';
 			} elseif ( $dom && ! empty( $dom['wned']['auto_renew'] ) && empty( $dom['cancelled'] ) && ! empty( $dom['expires']['date'] ) && 'Extern' === ( isset( $cfg['hosting'] ) ? $cfg['hosting'] : '' ) ) {
 				$site['good'][] = 'Je domeinnaam ' . $host . ' verlengt automatisch (volgende keer ' . wp_date( 'j F Y', $dom['expires']['date'] ) . ').';
 			} elseif ( ! empty( $cfg['hosting'] ) && 'Extern' !== $cfg['hosting'] ) {
