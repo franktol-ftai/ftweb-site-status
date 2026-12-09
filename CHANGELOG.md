@@ -10,6 +10,7 @@
 - Klantkaart: keuze of de klant het maandrapport ontvangt
 - Mail via je eigen mailbox (SMTP-gegevens in wp-config.php)
 
+## 1.5.2
 ### Verbeterd
 - Online of offline staat nu direct naast de domeinnaam: groen bolletje met "online", of rood doorgestreept rondje met "offline" (sinds wanneer staat in de tooltip)
 
