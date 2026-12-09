@@ -34,6 +34,7 @@ require_once FTWS_DIR . 'includes/class-ftws-editor.php';
 require_once FTWS_DIR . 'includes/class-ftws-admin.php';
 require_once FTWS_DIR . 'includes/class-ftws-front.php';
 require_once FTWS_DIR . 'includes/class-ftws-history.php';
+require_once FTWS_DIR . 'includes/class-ftws-cookies.php';
 require_once FTWS_DIR . 'includes/class-ftws-pagespeed.php';
 require_once FTWS_DIR . 'includes/class-ftws-report.php';
 

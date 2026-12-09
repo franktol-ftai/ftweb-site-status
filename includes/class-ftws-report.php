@@ -308,8 +308,11 @@ class FTWS_Report {
 			}
 			$p_cookie = ! empty( $rep['privacy']['cookie'] ) || in_array( isset( $cfg['cookies'] ) ? $cfg['cookies'] : '', array( 'ja', 'cookiewall' ), true );
 			$p_page   = ! empty( $rep['privacy']['page'] ) || 'ja' === ( isset( $cfg['privacy'] ) ? $cfg['privacy'] : '' );
+			$scan     = isset( $s['cookies'] ) ? $s['cookies'] : null;
+			$p_cookie = $p_cookie || ( $scan && ! empty( $scan['banners'] ) );
 			if ( $p_cookie ) {
-				$site['good'][] = 'Er staat een cookiemelding op je site.';
+				$named          = $scan ? array_merge( FTWS_Cookies::needs_consent( $scan, 'ja' ), FTWS_Cookies::needs_consent( $scan, 'mogelijk' ) ) : array();
+				$site['good'][] = 'Er staat een cookiemelding op je site' . ( $named ? ', die bezoekers toestemming vraagt voor onder meer ' . self::list_nl( array_slice( $named, 0, 4 ) ) : '' ) . '.';
 			}
 			if ( $p_page ) {
 				$site['good'][] = 'Je privacyverklaring staat online.';
@@ -325,7 +328,7 @@ class FTWS_Report {
 			}
 
 			// Aandachtspunten in klanttaal.
-			foreach ( self::site_points( $host, $type, $rep, $flags, $cfg, $dom, $up, $site['speed'] ) as $pt ) {
+			foreach ( self::site_points( $host, $type, $rep, $flags, $cfg, $dom, $up, $site['speed'], $scan, $p_cookie ) as $pt ) {
 				$out['points'][] = $pt;
 			}
 
@@ -447,7 +450,17 @@ class FTWS_Report {
 		return $s;
 	}
 
-	private static function site_points( $host, $type, $rep, $flags, $cfg, $dom, $up, $speed ) {
+	/** "a, b en c" */
+	private static function list_nl( $items ) {
+		$items = array_values( $items );
+		if ( count( $items ) < 2 ) {
+			return implode( '', $items );
+		}
+		$last = array_pop( $items );
+		return implode( ', ', $items ) . ' en ' . $last;
+	}
+
+	private static function site_points( $host, $type, $rep, $flags, $cfg, $dom, $up, $speed, $scan = null, $banner = false ) {
 		$out  = array();
 		$seen = array();
 		$cookies_ok = ! empty( $rep['privacy']['cookie'] ) || in_array( isset( $cfg['cookies'] ) ? $cfg['cookies'] : '', array( 'ja', 'cookiewall' ), true );
@@ -489,7 +502,7 @@ class FTWS_Report {
 					$seen[ $k ] = 1;
 					break;
 				case 'privacy':
-					if ( preg_match( '/^Tracking/i', $t ) && ! $cookies_ok && ! isset( $seen[ $k . 'c' ] ) ) {
+					if ( preg_match( '/^Tracking/i', $t ) && ! $scan && ! $cookies_ok && ! isset( $seen[ $k . 'c' ] ) ) {
 						$what            = ! empty( $rep['privacy']['tracking'] ) ? implode( ', ', (array) $rep['privacy']['tracking'] ) : 'statistieken of advertentiecookies';
 						$out[]           = self::point( $k . 'c', 'orange', 'Cookiemelding ontbreekt', 'Op ' . $host . ' draait ' . $what . '. Volgens de AVG moet een bezoeker daar eerst toestemming voor geven, maar er staat geen cookiemelding op de site.', 'Ik plaats een cookiemelding die aan de regels voldoet.' );
 						$seen[ $k . 'c' ] = 1;
@@ -517,6 +530,36 @@ class FTWS_Report {
 					}
 					break;
 			}
+		}
+		// Cookies en diensten van derden (scan van homepage en contactpagina).
+		if ( $scan && ! $banner ) {
+			$groups = array();
+			$need   = false;
+			foreach ( FTWS_Cookies::describe( $scan )['services'] as $sv ) {
+				if ( 'nee' === $sv['consent'] ) {
+					continue;
+				}
+				$groups[ $sv['cat'] ][] = $sv['name'];
+				$need                   = $need || 'ja' === $sv['consent'];
+			}
+			if ( $groups ) {
+				$parts = array();
+				foreach ( array( 'marketing', 'ingesloten inhoud', 'statistiek', 'functioneel' ) as $cat ) {
+					if ( ! empty( $groups[ $cat ] ) ) {
+						$parts[] = $cat . ': ' . self::list_nl( $groups[ $cat ] );
+					}
+				}
+				$out[] = self::point(
+					$host . '|cookies',
+					$need ? 'orange' : 'info',
+					'Cookiemelding ontbreekt',
+					'Op ' . $host . ' vond ik diensten die cookies plaatsen of gegevens van bezoekers doorsturen (' . implode( '; ', $parts ) . '). ' . ( $need ? 'Volgens de AVG moet een bezoeker daar eerst toestemming voor geven, maar er staat geen cookiemelding op de site.' : 'Afhankelijk van de instellingen is daar toestemming voor nodig, en er staat geen cookiemelding op de site.' ),
+					'Ik plaats een cookiemelding die aan de regels voldoet en zorg dat deze diensten pas laden na toestemming.'
+				);
+			}
+		}
+		if ( $scan && in_array( 'gfonts', isset( $scan['services'] ) ? $scan['services'] : array(), true ) ) {
+			$out[] = self::point( $host . '|gfonts', 'info', 'Lettertypen van Google', 'De lettertypen op ' . $host . ' worden van de servers van Google geladen. Daarbij gaat het IP-adres van elke bezoeker naar Google, zonder dat die daar toestemming voor gaf.', 'Ik zet de lettertypen op je eigen server. Je site ziet er precies hetzelfde uit.' );
 		}
 		if ( $up['pct'] < 99.5 && $up['incidents'] ) {
 			$out[] = self::point( $host . '|bereik', $up['pct'] < 98 ? 'red' : 'orange', 'Bereikbaarheid', $host . ' was deze maand ' . $up['incidents'] . ' keer niet bereikbaar, in totaal ' . self::fmt_minutes( $up['down_min'] ) . '.', 'Ik zoek uit waar het aan ligt en los het op.' );

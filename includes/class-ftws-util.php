@@ -122,6 +122,18 @@ class FTWS_Util {
 	/**
 	 * Voert meerdere GET-verzoeken parallel uit. Geeft per sleutel array( code, body, url, error ).
 	 */
+	/** Namen uit Set-Cookie-headers. */
+	public static function cookie_names( $headers ) {
+		$names = array();
+		foreach ( (array) $headers as $h ) {
+			$n = trim( strtok( (string) $h, '=' ) );
+			if ( '' !== $n && strlen( $n ) < 80 ) {
+				$names[ $n ] = true;
+			}
+		}
+		return array_keys( $names );
+	}
+
 	public static function multi_get( $requests, $timeout = 25, $follow = false ) {
 		$out   = array();
 		$class = self::requests_class();
@@ -148,11 +160,19 @@ class FTWS_Util {
 				foreach ( $requests as $k => $r ) {
 					$res = isset( $responses[ $k ] ) ? $responses[ $k ] : null;
 					if ( is_object( $res ) && isset( $res->status_code ) && ! ( $res instanceof \Exception ) ) {
+						$sc = array();
+						foreach ( array_merge( isset( $res->history ) ? (array) $res->history : array(), array( $res ) ) as $hr ) {
+							if ( isset( $hr->headers ) && is_object( $hr->headers ) && method_exists( $hr->headers, 'getValues' ) ) {
+								$vals = $hr->headers->getValues( 'set-cookie' );
+								$sc   = array_merge( $sc, is_array( $vals ) ? $vals : array() );
+							}
+						}
 						$out[ $k ] = array(
-							'code'  => (int) $res->status_code,
-							'body'  => (string) $res->body,
-							'url'   => (string) $res->url,
-							'error' => null,
+							'code'    => (int) $res->status_code,
+							'body'    => (string) $res->body,
+							'url'     => (string) $res->url,
+							'error'   => null,
+							'cookies' => self::cookie_names( $sc ),
 						);
 					} else {
 						$out[ $k ] = array(
@@ -187,11 +207,13 @@ class FTWS_Util {
 					'error' => self::short_error( $res->get_error_message() ),
 				);
 			} else {
+				$sc = wp_remote_retrieve_header( $res, 'set-cookie' );
 				$out[ $k ] = array(
-					'code'  => (int) wp_remote_retrieve_response_code( $res ),
-					'body'  => wp_remote_retrieve_body( $res ),
-					'url'   => $r['url'],
-					'error' => null,
+					'code'    => (int) wp_remote_retrieve_response_code( $res ),
+					'body'    => wp_remote_retrieve_body( $res ),
+					'url'     => $r['url'],
+					'error'   => null,
+					'cookies' => self::cookie_names( is_array( $sc ) ? $sc : ( $sc ? array( $sc ) : array() ) ),
 				);
 			}
 		}

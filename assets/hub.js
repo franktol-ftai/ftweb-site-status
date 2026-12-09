@@ -286,7 +286,46 @@
 	function cookiesText(r) {
 		var d = r.privacy_detect;
 		if (d && d.cookie && d.cookie.length) { return d.cookie.join(', '); }
+		if (r.cookie_scan && r.cookie_scan.banners && r.cookie_scan.banners.length) { return r.cookie_scan.banners.join(', '); }
 		return r.cookies || '';
+	}
+
+	var CONSENT_TXT = { ja: 'toestemming nodig', mogelijk: 'mogelijk toestemming nodig', nee: 'geen toestemming nodig' };
+
+	/** Cookies en diensten van derden: wat er op de homepage en contactpagina gevonden is. */
+	function cookieBlock(r) {
+		var s = r.cookie_scan;
+		var box = el('div', { class: 'ftws-box ftws-cookiebox' }, [el('h4', { text: 'Cookies en diensten van derden' })]);
+		if (!s || !s.t) { box.appendChild(el('p', { class: 'ftws-muted', text: 'Nog niet gescand. Dat gebeurt bij de volgende check van de websites.' })); return box; }
+		if (!s.services.length && !s.own.length) { box.appendChild(el('p', { text: 'Geen diensten van derden of cookies gevonden.' })); }
+		var groups = {};
+		s.services.forEach(function (x) { (groups[x.cat] = groups[x.cat] || []).push(x); });
+		['marketing', 'ingesloten inhoud', 'statistiek', 'functioneel', 'privacy'].forEach(function (cat) {
+			if (!groups[cat]) { return; }
+			box.appendChild(el('div', { class: 'ftws-cookiecat', text: cat === 'privacy' ? 'Overig privacy' : cat.charAt(0).toUpperCase() + cat.slice(1) }));
+			groups[cat].forEach(function (x) {
+				box.appendChild(el('div', { class: 'ftws-cookierow' }, [
+					el('span', { class: 'ftws-cookiename', text: x.name }),
+					x.cat === 'privacy' ? el('span', { class: 'ftws-chip ftws-consent-mogelijk', text: 'AVG-aandachtspunt' }) : el('span', { class: 'ftws-chip ftws-consent-' + x.consent, text: CONSENT_TXT[x.consent] }),
+					el('span', { class: 'ftws-muted', text: x.cookies })
+				]));
+			});
+		});
+		if (s.own.length) {
+			box.appendChild(el('div', { class: 'ftws-cookiecat', text: 'Cookies van de site zelf' }));
+			box.appendChild(el('div', { class: 'ftws-cookierow' }, [el('span', { text: s.own.map(function (o) { return o.name + (o.label !== 'onbekend' ? ' (' + o.label + ')' : ''); }).join(', ') })]));
+		}
+		box.appendChild(el('p', { class: 'ftws-muted ftws-cookienote', text: 'Cookiemelding: ' + (cookiesText(r) || 'niet gevonden') + '. Gescand op ' + fmtDateTime(s.t) + ': ' + s.pages.join(', ') + '. Cookies die pas in de browser ontstaan, zijn per dienst genoemd.' }));
+		return box;
+	}
+
+	function cookieChip(r) {
+		var s = r.cookie_scan;
+		if (!r.site || !s || !s.services) { return null; }
+		var need = s.services.filter(function (x) { return x.consent === 'ja'; });
+		if (!need.length) { return null; }
+		var banner = !!cookiesText(r);
+		return chip(need.length + (need.length === 1 ? ' cookiedienst' : ' cookiediensten'), banner ? 'ftws-chip-quiet' : 'ftws-chip-salmon', need.map(function (x) { return x.name; }).join(', ') + (banner ? '' : ' (geen cookiemelding)'));
 	}
 
 	/** Privacy: jouw invoer, anders "ja" als WordPress een privacypagina heeft, anders leeg. */
@@ -613,6 +652,7 @@
 			builders: site ? site.builders : [],
 			php: site ? site.php : '', php_minor: site ? site.php_minor : '', wp: site ? site.wp : '',
 			cookies: site ? site.cookies : '', privacy: site ? site.privacy : '', privacy_detect: site ? site.privacy_detect : null,
+			cookie_scan: site ? site.cookie_scan : null,
 			uptime: site ? site.uptime : null, auto: site ? site.auto : 0,
 			plugins: site ? site.plugins : [], mail: dom ? dom.mail : ''
 		};
@@ -670,6 +710,8 @@
 		if (r.wp) { c.push(chip('WP ' + r.wp, 'ftws-chip-mono')); }
 		var ck = r.site ? cookiesText(r) : '';
 		if (ck) { c.push(chip(ck, 'ftws-chip-ok', 'Cookies')); }
+		var cc = cookieChip(r);
+		if (cc) { c.push(cc); }
 		if (r.site && privacyText(r) === 'ja') { c.push(chip('Privacy ja', 'ftws-chip-ok')); }
 		if (r.site && r.privacy === 'nee') { c.push(chip('Geen privacypagina', 'ftws-chip-salmon')); }
 		var cl = r.klantnr && D.clients ? D.clients[r.klantnr] : null;
@@ -721,7 +763,7 @@
 		var wrap = el('div', { class: 'ftws-card-detail' });
 		var left = el('div'), right = el('div');
 		left.appendChild(el('div', { class: 'ftws-box' }, [el('h4', { text: 'Signalen' }), flagList(r.flags, r.auto ? r.auto + ' kleine update(s) wachten op automatische installatie' : '')]));
-		if (r.site) { left.appendChild(privacyLine(r)); }
+		if (r.site) { left.appendChild(privacyLine(r)); left.appendChild(cookieBlock(r)); }
 		if (r.dom) { left.appendChild(el('div', { class: 'ftws-box' }, [domainBlock(r.dom, r.aliases)])); }
 		var card = clientCard(r.klantnr);
 		if (card) { card.classList.add('ftws-box', 'ftws-box-cream'); right.appendChild(card); }

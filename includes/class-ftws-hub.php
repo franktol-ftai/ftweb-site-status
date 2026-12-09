@@ -216,12 +216,14 @@ class FTWS_Hub {
 		}
 
 		self::check_xmlrpc( $results );
+		self::scan_cookies( $results, $only );
 
 		$seen_old = get_option( self::OPT_SEEN, array() );
 		$seen_old = is_array( $seen_old ) ? $seen_old : array();
 		$seen_new = array();
 		foreach ( $results as $url => $r ) {
 			$results[ $url ] = self::evaluate( $url, $r, $seen_old, $seen_new );
+			self::cookie_flags( $results[ $url ] );
 		}
 		self::compare_own_plugins( $results );
 		self::check_new_admins( $results );
@@ -295,6 +297,69 @@ class FTWS_Hub {
 	/* ------------------------------------------------------------------ */
 	/* Beoordelen                                                          */
 	/* ------------------------------------------------------------------ */
+
+	/** Cookies en diensten van derden per bereikbare site (niet de hub zelf). Bij één site alleen die. */
+	private static function scan_cookies( &$results, $only ) {
+		$bases = array();
+		foreach ( $results as $url => $r ) {
+			if ( ! empty( $r['self'] ) || empty( $r['ok'] ) ) {
+				continue;
+			}
+			if ( null !== $only && FTWS_Util::site_id( $url ) !== FTWS_Util::site_id( $only ) ) {
+				continue;
+			}
+			$bases[ $url ] = FTWS_Static::base_url( $url );
+		}
+		if ( ! $bases ) {
+			return;
+		}
+		foreach ( FTWS_Cookies::scan( $bases ) as $url => $scan ) {
+			$results[ $url ]['cookies'] = $scan;
+		}
+	}
+
+	/** Signalen over cookies zonder toestemming. Een cookiemelding (gevonden of door jou ingevuld) gaat voor. */
+	private static function cookie_flags( &$r ) {
+		if ( empty( $r['cookies'] ) || ! empty( $r['self'] ) ) {
+			return;
+		}
+		$scan   = $r['cookies'];
+		$rep    = isset( $r['report'] ) ? $r['report'] : array();
+		$manual = isset( $r['cfg']['cookies'] ) ? $r['cfg']['cookies'] : '';
+		$banner = ! empty( $scan['banners'] ) || ! empty( $rep['privacy']['cookie'] ) || in_array( $manual, array( 'ja', 'cookiewall' ), true );
+		$flags  = array_values(
+			array_filter(
+				isset( $r['flags'] ) ? $r['flags'] : array(),
+				function ( $f ) {
+					return ! ( 'privacy' === $f['cat'] && preg_match( '/^Tracking/i', $f['text'] ) );
+				}
+			)
+		);
+		$need   = FTWS_Cookies::needs_consent( $scan, 'ja' );
+		$maybe  = FTWS_Cookies::needs_consent( $scan, 'mogelijk' );
+		if ( ! $banner && $need ) {
+			$flags[] = array(
+				'level' => 'orange',
+				'text'  => 'Cookies zonder toestemming: ' . implode( ', ', $need ) . ' (geen cookiemelding gevonden)',
+				'cat'   => 'privacy',
+			);
+		} elseif ( ! $banner && $maybe ) {
+			$flags[] = array(
+				'level' => 'info',
+				'text'  => 'Mogelijk toestemming nodig: ' . implode( ', ', $maybe ) . ' (geen cookiemelding gevonden)',
+				'cat'   => 'privacy',
+			);
+		}
+		if ( in_array( 'gfonts', isset( $scan['services'] ) ? $scan['services'] : array(), true ) ) {
+			$flags[] = array(
+				'level' => 'info',
+				'text'  => 'Google Fonts worden van Google-servers geladen (IP-adres van bezoekers gaat naar Google)',
+				'cat'   => 'privacy',
+			);
+		}
+		$r['flags'] = $flags;
+		$r['level'] = self::level_of( $flags );
+	}
 
 	private static function evaluate( $url, $r, $seen_old, &$seen_new ) {
 		$flags = array();
@@ -743,6 +808,7 @@ class FTWS_Hub {
 				'cookies'    => isset( $s['cfg']['cookies'] ) ? $s['cfg']['cookies'] : '',
 				'privacy'    => isset( $s['cfg']['privacy'] ) ? $s['cfg']['privacy'] : '',
 				'privacy_detect' => $g( 'privacy' ),
+				'cookie_scan'    => ! empty( $s['cookies'] ) ? FTWS_Cookies::describe( $s['cookies'] ) : null,
 				'contract'   => $s['cfg']['contract'],
 				'hosting'    => $s['hosting'],
 				'builders'   => 'static' === $type ? array( 'Statisch' ) : wp_list_pluck( (array) $g( 'builders', array() ), 'label' ),

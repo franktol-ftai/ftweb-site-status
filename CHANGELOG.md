@@ -7,6 +7,8 @@
 - Nakijken voor versturen: punten verbergen, persoonlijke noot, testmail naar jezelf, per klant of alles tegelijk versturen
 - Snelheid per site (mobiel en desktop) via Google PageSpeed, met vergelijking met de vorige meting
 - Het dashboard houdt nu bij wat er per site verandert (plugin- en WordPress-updates, PHP-versie, SSL-certificaat)
+- Cookies en diensten van derden per site: homepage en contactpagina worden gescand op o.a. YouTube, Google Maps, Meta Pixel, LinkedIn, Hotjar, Google Analytics, reCAPTCHA en Google Fonts, met per dienst de cookies en of er toestemming nodig is
+- Waarschuwing als er cookies zonder toestemming zijn en geen cookiemelding gevonden is; in het maandrapport staat welke diensten het zijn
 - Klantkaart: keuze of de klant het maandrapport ontvangt
 - Mail via je eigen mailbox (SMTP-gegevens in wp-config.php)
 

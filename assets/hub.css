@@ -242,3 +242,13 @@ body.ftws-front .nav-tab-wrapper { margin-bottom: 16px; }
 .ftws-rnotice { margin: 6px 0 12px !important; }
 .ftws-rpoint input[type=checkbox], .ftws-rsettings input[type=checkbox] { -webkit-appearance: checkbox; appearance: auto; width: 16px; height: 16px; margin: 3px 2px 0 0; flex: 0 0 auto; accent-color: #2F6BFF; }
 .ftws-rpoint input[type=checkbox]::before { content: none !important; }
+
+/* Cookies en diensten van derden */
+.ftws-cookiebox h4 { margin-top: 0; }
+.ftws-cookiecat { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ftws-muted, #6B7393); margin: 10px 0 4px; font-weight: 600; }
+.ftws-cookierow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 3px 0; }
+.ftws-cookiename { font-weight: 600; min-width: 170px; }
+.ftws-chip.ftws-consent-ja { background: #FDEEEA; border-color: #F6CFC6; color: #B4232A; }
+.ftws-chip.ftws-consent-mogelijk { background: #FFF7E9; border-color: #F2E2C4; color: #7A5A1E; }
+.ftws-chip.ftws-consent-nee { background: #EEF1F8; color: #6B7393; }
+.ftws-cookienote { font-size: 12px; margin: 10px 0 0; }
