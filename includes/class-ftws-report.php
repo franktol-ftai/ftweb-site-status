@@ -844,16 +844,31 @@ class FTWS_Report {
 		}
 		$font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 		$h    = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e( self::subject( $r ) ) . '</title></head>';
-		$h   .= '<body style="margin:0;padding:0;background:#F8FAFE;' . $font . 'color:' . $navy . ';">';
+		$h   .= '<body style="margin:0;padding:0;background:#FFFFFF;' . $font . 'color:' . $navy . ';">';
 		$h   .= '<div style="display:none;max-height:0;overflow:hidden;">' . $e( $lvl_txt[ $level ] . '. Wat er goed gaat, wat ik deed en waar nog winst zit.' ) . '</div>';
-		$h   .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFE;"><tr><td align="center" style="padding:24px 12px;">';
+		$h   .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;"><tr><td align="center" style="padding:24px 12px;">';
 		$h   .= '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">';
 
 		// Kop.
 		$logo = '<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;vertical-align:middle;margin-right:10px;"><tr><td style="width:9px;height:9px;background:#8BC34A;border-radius:2px;font-size:0;">&nbsp;</td><td style="width:2px;font-size:0;">&nbsp;</td><td style="width:9px;height:9px;background:#2F6BFF;border-radius:2px;font-size:0;">&nbsp;</td></tr><tr><td colspan="3" style="height:2px;font-size:0;line-height:2px;">&nbsp;</td></tr><tr><td style="width:9px;height:9px;background:#3FB8E0;border-radius:2px;font-size:0;">&nbsp;</td><td style="width:2px;font-size:0;">&nbsp;</td><td style="width:9px;height:9px;background:#2F6BFF;border-radius:2px;font-size:0;">&nbsp;</td></tr></table>';
 		$h   .= '<tr><td style="padding:4px 4px 16px;font-size:15px;font-weight:700;">' . $logo . $e( $cfg['from_name'] ) . '</td></tr>';
 
-		$card = function ( $inner, $bg = '#FFFFFF', $border = '#DCE3F3', $bw = 1 ) {
+		// Pastelkleuren per soort kaart: [achtergrond, lijn].
+		$pal  = array(
+			'neutraal' => array( '#EFF2F6', '#DDE2EA' ),
+			'blauw'    => array( '#E6F0FF', '#C9DCFA' ),
+			'goed'     => array( '#E9FEEF', '#BDEBCB' ),
+			'opvallen' => array( '#F7F3FF', '#DCD0F7' ),
+			'let_op'   => array( '#FFF4E5', '#FBD9AE' ),
+			'kritiek'  => array( '#FFEEEE', '#F6C4C4' ),
+			'wit'      => array( '#FFFFFF', '#DDE2EA' ),
+		);
+		$by_level = array(
+			'green'  => 'goed',
+			'orange' => 'let_op',
+			'red'    => 'kritiek',
+		);
+		$card = function ( $inner, $bg = '#FFFFFF', $border = '#DDE2EA', $bw = 1 ) {
 			return '<tr><td style="background:' . $bg . ';border:' . (int) $bw . 'px solid ' . $border . ';border-radius:12px;padding:22px 24px;">' . $inner . '</td></tr><tr><td style="height:14px;font-size:0;line-height:14px;">&nbsp;</td></tr>';
 		};
 
@@ -864,9 +879,9 @@ class FTWS_Report {
 		$in   .= '<p style="margin:0 0 10px;font-size:15px;line-height:1.6;">' . $e( $hello ) . '</p>';
 		$in   .= '<p style="margin:0;font-size:15px;line-height:1.6;">' . nl2br( $e( $cfg['intro'] ) ) . '</p>';
 		if ( ! empty( $r['note'] ) ) {
-			$in .= '<p style="margin:14px 0 0;padding:12px 14px;background:#FFF7E9;border-radius:8px;font-size:15px;line-height:1.6;">' . nl2br( $e( $r['note'] ) ) . '</p>';
+			$in .= '<p style="margin:14px 0 0;padding:12px 14px;background:#FFFFFF;border-radius:8px;font-size:15px;line-height:1.6;">' . nl2br( $e( $r['note'] ) ) . '</p>';
 		}
-		$h .= $card( $in );
+		$h .= $card( $in, $pal[ $by_level[ $level ] ][0], $pal[ $by_level[ $level ] ][1] );
 
 		// Per site.
 		foreach ( $d['sites'] as $s ) {
@@ -893,7 +908,7 @@ class FTWS_Report {
 			}
 			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr>';
 			foreach ( $tiles as $i => $t ) {
-				$x .= ( $i ? '<td style="width:8px;font-size:0;">&nbsp;</td>' : '' ) . '<td style="background:#F3F6FD;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $t[0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $t[1] ) . '</div></td>';
+				$x .= ( $i ? '<td style="width:8px;font-size:0;">&nbsp;</td>' : '' ) . '<td style="background:#FFFFFF;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $t[0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $t[1] ) . '</div></td>';
 			}
 			$x .= '</tr></table>';
 			if ( $s['good'] ) {
@@ -927,7 +942,7 @@ class FTWS_Report {
 					$x .= '<div style="font-size:14px;line-height:1.55;margin:0 0 5px;padding-left:22px;"><span style="color:#2F6BFF;font-weight:700;display:inline-block;width:22px;margin-left:-22px;">&#8635;</span>' . $e( $g ) . '</div>';
 				}
 			}
-			$h .= $card( $x );
+			$h .= $card( $x, $pal['neutraal'][0], $pal['neutraal'][1] );
 		}
 
 		// Werk uit het logboek.
@@ -939,7 +954,7 @@ class FTWS_Report {
 			if ( $d['minutes'] ) {
 				$x .= '<div style="font-size:13px;color:' . $mut . ';margin-top:6px;">Totaal deze maand: ' . $e( self::fmt_minutes( $d['minutes'] ) ) . '</div>';
 			}
-			$h .= $card( $x );
+			$h .= $card( $x, $pal['blauw'][0], $pal['blauw'][1] );
 		}
 
 		// Aandachtspunten en kansen.
@@ -960,7 +975,17 @@ class FTWS_Report {
 				$x .= $button( $p );
 				$x .= '</td></tr></table>';
 			}
-			$h .= $card( $x, '#EEF7F1', '#CDE6D5' );
+			$worst = 'neutraal';
+			foreach ( $att as $p ) {
+				if ( 'red' === $p['level'] ) {
+					$worst = 'kritiek';
+					break;
+				}
+				if ( 'orange' === $p['level'] ) {
+					$worst = 'let_op';
+				}
+			}
+			$h .= $card( $x, $pal[ $worst ][0], $pal[ $worst ][1] );
 		}
 		foreach ( $kans as $p ) {
 			$advies = '|nieuw' === substr( $p['key'], -6 );
@@ -968,7 +993,7 @@ class FTWS_Report {
 			$x     .= '<div style="font-size:14px;line-height:1.6;margin:0 0 10px;">' . nl2br( $e( $p['text'] ) ) . '</div>';
 			$x     .= '<div style="font-size:14px;line-height:1.6;font-weight:700;' . ( $advies ? 'color:#4B2FA8;' : '' ) . '">' . $e( $p['offer'] ) . '</div>';
 			$x     .= $button( $p );
-			$h     .= $advies ? $card( $x, '#F7F3FF', '#DCD0F7' ) : $card( $x, '#F0F2FC', '#D7DCF4' );
+			$h     .= $advies ? $card( $x, $pal['opvallen'][0], $pal['opvallen'][1] ) : $card( $x, $pal['blauw'][0], $pal['blauw'][1] );
 		}
 
 		// Losse domeinen.
@@ -984,13 +1009,13 @@ class FTWS_Report {
 				}
 				$x .= '<div style="font-size:14px;line-height:1.55;margin:0 0 4px;"><strong>' . $e( $dm['domain'] ) . '</strong>' . ( $bits ? ' <span style="color:' . $mut . ';">' . $e( implode( ', ', $bits ) ) . '</span>' : '' ) . '</div>';
 			}
-			$h .= $card( $x );
+			$h .= $card( $x, $pal['neutraal'][0], $pal['neutraal'][1] );
 		}
 
 		// Afsluiting.
 		$x  = '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">' . nl2br( $e( $cfg['outro'] ) ) . '</p>';
 		$x .= '<p style="margin:0;font-size:15px;line-height:1.6;">Groet,<br>' . nl2br( $e( $cfg['signature'] ) ) . '</p>';
-		$h .= $card( $x );
+		$h .= $card( $x, $pal['wit'][0], $pal['wit'][1] );
 		$h .= '<tr><td style="padding:4px 8px 24px;font-size:12px;line-height:1.5;color:' . $mut . ';text-align:center;">Je ontvangt dit rapport omdat ik je website beheer. Liever geen maandrapport meer? Laat het me even weten.</td></tr>';
 		$h .= '</table></td></tr></table></body></html>';
 		return $h;
@@ -1078,6 +1103,14 @@ class FTWS_Report {
 				$msg = $n ? 'Snelheid wordt gemeten voor ' . $n . ' site(s). Dat duurt een paar minuten; maak daarna de concepten opnieuw.' : 'Vul eerst een PageSpeed-sleutel in.';
 				break;
 			case 'report_generate':
+				// Verse gegevens: ftweb.nl (verwerkersovereenkomst, domeinen) en bij één klant ook diens websites opnieuw controleren.
+				FTWS_Ftweb::fetch();
+				if ( '' !== $nr ) {
+					$map = self::client_map();
+					foreach ( isset( $map[ $nr ]['sites'] ) ? array_keys( $map[ $nr ]['sites'] ) : array() as $url ) {
+						FTWS_Hub::refresh( $url );
+					}
+				}
 				$n   = self::generate( $p, '' !== $nr ? $nr : null );
 				$msg = $n . ' concept(en) gemaakt voor ' . self::period_label( $p ) . '.';
 				if ( '' !== $nr ) {
@@ -1274,7 +1307,7 @@ class FTWS_Report {
 			echo '<button class="button button-primary" name="ftws_action" value="report_send" onclick="return confirm(\'Dit rapport nu versturen?\')">Versturen</button></p></form>';
 			echo '<p>' . self::button( 'report_generate', 'Gegevens verversen', array( 'p' => $p, 'k' => $nr ) ) . ' '; // phpcs:ignore WordPress.Security.EscapeOutput
 			echo 'overgeslagen' === $r['status'] ? self::button( 'report_unskip', 'Toch versturen', array( 'p' => $p, 'k' => $nr ) ) : self::button( 'report_skip', 'Deze maand overslaan', array( 'p' => $p, 'k' => $nr ) ); // phpcs:ignore WordPress.Security.EscapeOutput
-			echo '</p><p class="ftws-muted">De gegevens zijn een momentopname van ' . esc_html( wp_date( 'j M H:i', $r['made'] ) ) . '. Je noot en vinkjes blijven bewaard als je ververst.</p>';
+			echo '</p><p class="ftws-muted">De gegevens zijn een momentopname van ' . esc_html( wp_date( 'j M H:i', $r['made'] ) ) . '. "Gegevens verversen" controleert de websites van deze klant opnieuw en haalt de verwerkersovereenkomst opnieuw op bij ftweb.nl. Je noot en vinkjes blijven bewaard.</p>';
 		}
 		echo '</div></div>';
 	}
