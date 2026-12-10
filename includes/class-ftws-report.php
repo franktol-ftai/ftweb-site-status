@@ -858,7 +858,7 @@ class FTWS_Report {
 			'neutraal' => array( '#EFF2F6', '#DDE2EA' ),
 			'blauw'    => array( '#E6F0FF', '#C9DCFA' ),
 			'goed'     => array( '#E9FEEF', '#BDEBCB' ),
-			'opvallen' => array( '#F1F1FF', '#D3D4F6' ),
+			'opvallen' => array( '#E6F0FF', '#C9DCFA' ),
 			'let_op'   => array( '#FFF8DC', '#F4DD98' ),
 			'kritiek'  => array( '#FFEEEE', '#F6C4C4' ),
 			'wit'      => array( '#FFFFFF', '#DDE2EA' ),
@@ -989,9 +989,9 @@ class FTWS_Report {
 		}
 		foreach ( $kans as $p ) {
 			$advies = '|nieuw' === substr( $p['key'], -6 );
-			$x      = '<div style="font-size:' . ( $advies ? '18' : '16' ) . 'px;font-weight:700;margin:0 0 8px;color:' . ( $advies ? '#4436B0' : $navy ) . ';">' . $e( $p['title'] ) . '</div>';
+			$x      = '<div style="font-size:' . ( $advies ? '18' : '16' ) . 'px;font-weight:700;margin:0 0 8px;color:' . ( $advies ? '#1F4FBF' : $navy ) . ';">' . $e( $p['title'] ) . '</div>';
 			$x     .= '<div style="font-size:14px;line-height:1.6;margin:0 0 10px;">' . nl2br( $e( $p['text'] ) ) . '</div>';
-			$x     .= '<div style="font-size:14px;line-height:1.6;font-weight:700;' . ( $advies ? 'color:#4436B0;' : '' ) . '">' . $e( $p['offer'] ) . '</div>';
+			$x     .= '<div style="font-size:14px;line-height:1.6;font-weight:700;' . ( $advies ? 'color:#1F4FBF;' : '' ) . '">' . $e( $p['offer'] ) . '</div>';
 			$x     .= $button( $p );
 			$h     .= $advies ? $card( $x, $pal['opvallen'][0], $pal['opvallen'][1] ) : $card( $x, $pal['blauw'][0], $pal['blauw'][1] );
 		}
