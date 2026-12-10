@@ -9,6 +9,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class FTWS_Static {
 
+	/** Versie waarin het statusbestand zelf voor het laatst veranderde. Alleen ophogen als file_contents() wijzigt. */
+	const FILE_VERSION = '1.1.0';
+
+
 	const OPT_MANIFESTS = 'ftweb_status_static_manifests';
 	const FILE_NAME     = 'ftweb-status.php';
 
@@ -268,7 +272,7 @@ PHP;
 		if ( ! empty( $rep['truncated'] ) ) {
 			$add( 'info', 'Meer dan 5000 bestanden, niet alles gecontroleerd', 'bestanden' );
 		}
-		if ( version_compare( (string) $rep['agent'], FTWS_VERSION, '<' ) ) {
+		if ( version_compare( (string) $rep['agent'], self::FILE_VERSION, '<' ) ) {
 			$add( 'info', 'Statusbestand is van versie ' . $rep['agent'] . ', download een nieuw exemplaar in de hub', 'eigen' );
 		}
 	}

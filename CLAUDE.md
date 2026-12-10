@@ -10,7 +10,7 @@ agent op elke klantsite (~30-40 sites) en hub op dashboard.ftweb.nl.
 - `includes/class-ftws-domains.php`: DNS/MX/SPF/DMARC/SSL/RDAP per domein.
 - `includes/class-ftws-admin.php`: instellingen, hub-dashboard (tabs Overzicht, Klanten, Instellingen), cron (06:00 sites, 06:20 domeinen).
 - Overzicht (sinds 1.2.0, kaarten sinds 1.3.0): één kaart per domein (thema lavendel/blauw, crème = klant/geld, zalm = abonnementen/waarschuwing); websites met site-gegevens, doorverwijzingen ingeklapt onder de site (+N), daarna Niet gekoppeld / Alleen mail / Geparkeerd. Opgebouwd in JS (`buildOverviewRows`) uit sites + domeinen; opslag ongewijzigd.
-- `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). Hub-regel met URL die eindigt op een `.php`-bestand (naam vrij, niet /wp-…) = statische site.
+- `includes/class-ftws-static.php`: statusbestand `ftweb-status.php` voor statische sites (genereren, uitlezen, bestandsmanifest vergelijken). `FILE_VERSION` alleen ophogen als de inhoud van het statusbestand verandert (anders krijgt Frank onterecht 'download een nieuw exemplaar'). Hub-regel met URL die eindigt op een `.php`-bestand (naam vrij, niet /wp-…) = statische site.
 - `includes/class-ftws-uptime.php`: bereikbaarheid elke 15 min, melding na 2 mislukte checks en bij herstel.
 - `includes/class-ftws-alerts.php`: meldingen per mail en optioneel ntfy-push.
 - `includes/class-ftws-ftweb.php`: koppeling met ftweb.nl (zie Afspraken).

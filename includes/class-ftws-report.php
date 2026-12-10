@@ -859,7 +859,7 @@ class FTWS_Report {
 			'blauw'    => array( '#E6F0FF', '#C9DCFA' ),
 			'goed'     => array( '#E9FEEF', '#BDEBCB' ),
 			'opvallen' => array( '#F7F3FF', '#DCD0F7' ),
-			'let_op'   => array( '#FFF4E5', '#FBD9AE' ),
+			'let_op'   => array( '#FFF8DC', '#F4DD98' ),
 			'kritiek'  => array( '#FFEEEE', '#F6C4C4' ),
 			'wit'      => array( '#FFFFFF', '#DDE2EA' ),
 		);
