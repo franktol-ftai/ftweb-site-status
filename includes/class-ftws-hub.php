@@ -31,6 +31,9 @@ class FTWS_Hub {
 
 	const HOSTING_OPTIONS = array( 'SG Cloud', 'SG GoGeek', 'WNed', 'Kinsta', 'Extern' );
 
+	/** Servernaam -> hosting, geleerd van sites waarbij de hosting handmatig is ingevuld (1.6.6). */
+	private static $learned_hosting = array();
+
 	public static function init() {
 		add_action( self::CRON, array( __CLASS__, 'refresh' ) );
 		add_action( self::CRON_ONCE, array( __CLASS__, 'refresh' ) );
@@ -221,6 +224,7 @@ class FTWS_Hub {
 		$seen_old = get_option( self::OPT_SEEN, array() );
 		$seen_old = is_array( $seen_old ) ? $seen_old : array();
 		$seen_new = array();
+		self::$learned_hosting = self::learn_hosting( $results );
 		foreach ( $results as $url => $r ) {
 			$results[ $url ] = self::evaluate( $url, $r, $seen_old, $seen_new );
 			self::cookie_flags( $results[ $url ] );
@@ -362,6 +366,52 @@ class FTWS_Hub {
 		$r['level'] = self::level_of( $flags );
 	}
 
+	/** Servernaam (gethostname) uit het rapport van een WordPress- of statische site, in kleine letters. */
+	private static function server_hostname( $r ) {
+		if ( empty( $r['ok'] ) || empty( $r['report'] ) || ! is_array( $r['report'] ) ) {
+			return '';
+		}
+		$rep = $r['report'];
+		if ( ! empty( $rep['server']['hostname'] ) && is_string( $rep['server']['hostname'] ) ) {
+			return strtolower( trim( $rep['server']['hostname'] ) );
+		}
+		if ( ! empty( $rep['hostname'] ) && is_string( $rep['hostname'] ) ) {
+			return strtolower( trim( $rep['hostname'] ) );
+		}
+		return '';
+	}
+
+	/**
+	 * Leert per server welke hosting erbij hoort, van de sites waarbij Frank de hosting zelf heeft ingevuld.
+	 * Sites zonder ingevulde hosting op dezelfde server krijgen die hosting (gaat voor de automatische gok).
+	 * Staan op één server sites met verschillende ingevulde hosting, dan wordt die server overgeslagen.
+	 */
+	private static function learn_hosting( $results ) {
+		$manual = array();
+		foreach ( self::sites_config() as $s ) {
+			if ( ! empty( $s['hosting'] ) ) {
+				$manual[ FTWS_Util::site_id( FTWS_Static::base_url( $s['url'] ) ) ] = $s['hosting'];
+			}
+		}
+		$map      = array();
+		$conflict = array();
+		foreach ( $results as $u => $r ) {
+			$sid = FTWS_Util::site_id( FTWS_Static::base_url( $u ) );
+			$hn  = self::server_hostname( $r );
+			if ( '' === $hn || empty( $manual[ $sid ] ) ) {
+				continue;
+			}
+			if ( isset( $map[ $hn ] ) && $map[ $hn ] !== $manual[ $sid ] ) {
+				$conflict[ $hn ] = true;
+			}
+			$map[ $hn ] = $manual[ $sid ];
+		}
+		foreach ( array_keys( $conflict ) as $hn ) {
+			unset( $map[ $hn ] );
+		}
+		return $map;
+	}
+
 	private static function evaluate( $url, $r, $seen_old, &$seen_new ) {
 		$flags = array();
 		$auto  = 0;
@@ -395,6 +445,13 @@ class FTWS_Hub {
 		}
 
 		$r['hosting'] = $r['cfg']['hosting'] ? $r['cfg']['hosting'] : '';
+		if ( ! $r['hosting'] ) {
+			// Zelfde server als een site waarbij de hosting is ingevuld: neem die over.
+			$hn = self::server_hostname( $r );
+			if ( '' !== $hn && isset( self::$learned_hosting[ $hn ] ) ) {
+				$r['hosting'] = self::$learned_hosting[ $hn ];
+			}
+		}
 
 		if ( empty( $r['ok'] ) ) {
 			$add( 'red', 'Rapport niet opgehaald: ' . ( isset( $r['error'] ) ? $r['error'] : 'onbekende fout' ), 'bereik' );

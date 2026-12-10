@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.6
+### Opgelost
+- Sites op SiteGround Cloud werden soms als SG GoGeek herkend. Vul bij één site per Cloud-server de hosting in (SG Cloud); alle andere sites op dezelfde server krijgen dan automatisch dezelfde hosting. Een ingevulde hosting gaat altijd voor
+
 ## 1.6.5
 ### Opgelost
 - Maandrapport: als je bij een site geen hosting hebt ingevuld, gebruikt het rapport de hosting die het dashboard zelf herkent (zoals op de kaart). Daardoor ontbrak bijvoorbeeld de knop voor de verwerkersovereenkomst bij Molenbouwers
