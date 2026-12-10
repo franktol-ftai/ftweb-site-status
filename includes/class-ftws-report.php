@@ -433,8 +433,24 @@ class FTWS_Report {
 			$link            = ! empty( $c['avg_link'] ) ? $c['avg_link'] : '';
 			$out['points'][] = self::point( 'avg', 'orange', 'Verwerkersovereenkomst', 'Omdat ik je website host, verwerk ik gegevens voor jou. De AVG vraagt daarvoor een verwerkersovereenkomst, en die is nog niet getekend.' . ( $link ? ' Met de knop hieronder lees je hem en geef je in een minuut akkoord.' : '' ), '', $link, 'Verwerkersovereenkomst bekijken en akkoord geven' );
 			if ( ! $link ) {
-				$out['internal'][] = 'Geen openstaande uitnodiging voor de verwerkersovereenkomst gevonden op ftweb.nl. Maak er een aan en ververs dit rapport, dan komt er een knop in de mail.';
+				$fd   = FTWS_Ftweb::data();
+				$vok  = FTWS_Ftweb::vok_for( $c );
+				$when = ! empty( $fd['fetched'] ) ? ' (laatst opgehaald ' . wp_date( 'j M H:i', $fd['fetched'] ) . ')' : '';
+				if ( ! FTWS_Ftweb::active() ) {
+					$why = 'de koppeling met ftweb.nl is niet ingesteld (Instellingen > Koppeling met ftweb.nl).';
+				} elseif ( ! $vok ) {
+					$why = 'op ftweb.nl staat geen uitnodiging met het e-mailadres (' . ( ! empty( $c['email'] ) ? $c['email'] : 'leeg' ) . ') of de naam (' . ( isset( $c['naam'] ) ? $c['naam'] : '' ) . ') van deze klant' . $when . '. Klopt het e-mailadres op de klantkaart met dat van de uitnodiging?';
+				} elseif ( 'pending' !== $vok['status'] ) {
+					$why = 'de uitnodiging op ftweb.nl heeft status "' . $vok['status'] . '"' . $when . '.';
+				} elseif ( empty( $fd['versie'] ) || version_compare( $fd['versie'], '1.2.0', '<' ) ) {
+					$why = 'de koppelplugin op ftweb.nl is ouder dan 1.2.0 en stuurt de link nog niet mee. Werk hem bij en klik op Gegevens verversen.';
+				} else {
+					$why = 'de uitnodiging is gevonden, maar zonder link. Kies in de instellingen van de verwerkersovereenkomst op ftweb.nl de akkoordpagina.';
+				}
+				$out['internal'][] = 'Geen knop voor de verwerkersovereenkomst: ' . $why;
 			}
+		} elseif ( ! $hosting_paid && 'ja' !== ( isset( $c['avg'] ) ? $c['avg'] : '' ) ) {
+			$out['internal'][] = 'Geen punt over de verwerkersovereenkomst: de hosting van deze klant staat op Extern of is niet ingevuld.';
 		}
 		$redesign = false;
 		foreach ( $m['sites'] as $s ) {

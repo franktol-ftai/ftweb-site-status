@@ -84,6 +84,7 @@ class FTWS_Ftweb {
 				'error'   => '',
 				'tried'   => time(),
 				'fetched' => time(),
+				'versie'  => isset( $json['versie'] ) ? sanitize_text_field( $json['versie'] ) : '',
 				'wned'    => isset( $json['wned'] ) && is_array( $json['wned'] ) ? $json['wned'] : array(),
 				'vok'     => isset( $json['vok'] ) && is_array( $json['vok'] ) ? $json['vok'] : array(),
 				'prijzen' => isset( $json['prijzen'] ) && is_array( $json['prijzen'] ) ? $json['prijzen'] : array(),
@@ -268,7 +269,7 @@ class FTWS_Ftweb {
 		}
 		if ( ! empty( $d['fetched'] ) ) {
 			$w   = isset( $d['wned'] ) ? $d['wned'] : array();
-			$t[] = 'Opgehaald ' . wp_date( 'j M H:i', $d['fetched'] ) . ': '
+			$t[] = 'Opgehaald ' . wp_date( 'j M H:i', $d['fetched'] ) . ( ! empty( $d['versie'] ) ? ' (koppelplugin ' . $d['versie'] . ')' : '' ) . ': '
 				. ( isset( $w['status'] ) && 'ok' === $w['status'] ? count( $w['domeinen'] ) . ' domeinen bij WNed' : 'WNed niet gelukt (' . ( isset( $w['foutcode'] ) ? $w['foutcode'] : '?' ) . ')' )
 				. ', ' . count( self::prices() ) . ' inkoopprijzen'
 				. ', ' . count( isset( $d['vok'] ) ? $d['vok'] : array() ) . ' verwerkersovereenkomsten, '
