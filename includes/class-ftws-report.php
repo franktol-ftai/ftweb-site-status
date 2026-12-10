@@ -347,7 +347,7 @@ class FTWS_Report {
 				$site['good'][] = 'Je abonnement ' . $ren['name'] . ' wordt verlengd op ' . wp_date( 'j F Y', $ren['date'] ) . '.';
 			} elseif ( $dom && ! empty( $dom['wned']['auto_renew'] ) && empty( $dom['cancelled'] ) && ! empty( $dom['expires']['date'] ) && 'Extern' === ( isset( $cfg['hosting'] ) ? $cfg['hosting'] : '' ) ) {
 				$site['good'][] = 'Je domeinnaam ' . $host . ' verlengt automatisch (volgende keer ' . wp_date( 'j F Y', $dom['expires']['date'] ) . ').';
-			} elseif ( ! empty( $cfg['hosting'] ) && 'Extern' !== $cfg['hosting'] ) {
+			} elseif ( ( ! empty( $cfg['hosting'] ) ? $cfg['hosting'] : ( isset( $s['hosting'] ) ? $s['hosting'] : '' ) ) && ! in_array( ! empty( $cfg['hosting'] ) ? $cfg['hosting'] : $s['hosting'], array( 'Extern', 'Onbekend' ), true ) ) {
 				$out['internal'][] = $host . ': geen verlengdatum ingevuld bij het hostingabonnement, dus geen verlengdatum in het rapport.';
 			}
 			if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
@@ -418,8 +418,9 @@ class FTWS_Report {
 		$contract     = false;
 		$wordpress    = false;
 		foreach ( $m['sites'] as $s ) {
-			$h = isset( $s['cfg']['hosting'] ) ? $s['cfg']['hosting'] : '';
-			if ( $h && 'Extern' !== $h ) {
+			// Ingevulde hosting, anders wat het dashboard zelf herkent (zoals op de kaart).
+			$h = ! empty( $s['cfg']['hosting'] ) ? $s['cfg']['hosting'] : ( isset( $s['hosting'] ) ? $s['hosting'] : '' );
+			if ( $h && ! in_array( $h, array( 'Extern', 'Onbekend' ), true ) ) {
 				$hosting_paid = true;
 			}
 			if ( isset( $s['cfg']['contract'] ) && 'ja' === $s['cfg']['contract'] ) {
@@ -450,7 +451,7 @@ class FTWS_Report {
 				$out['internal'][] = 'Geen knop voor de verwerkersovereenkomst: ' . $why;
 			}
 		} elseif ( ! $hosting_paid && 'ja' !== ( isset( $c['avg'] ) ? $c['avg'] : '' ) ) {
-			$out['internal'][] = 'Geen punt over de verwerkersovereenkomst: de hosting van deze klant staat op Extern of is niet ingevuld.';
+			$out['internal'][] = 'Geen punt over de verwerkersovereenkomst: de hosting van deze klant staat op Extern of is onbekend.';
 		}
 		$redesign = false;
 		foreach ( $m['sites'] as $s ) {

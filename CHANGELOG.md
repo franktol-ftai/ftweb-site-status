@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.6.5
+### Opgelost
+- Maandrapport: als je bij een site geen hosting hebt ingevuld, gebruikt het rapport de hosting die het dashboard zelf herkent (zoals op de kaart). Daardoor ontbrak bijvoorbeeld de knop voor de verwerkersovereenkomst bij Molenbouwers
+
 ### Verbeterd
 - De sitenaam linksboven in de zwarte WordPress-balk brengt je naar het dashboard op de voorkant (geheim adres), met "FTWeb Status" in het uitklapmenu
 
