@@ -5,7 +5,7 @@
 - Statische sites kregen na elke nieuwe versie de melding dat het statusbestand verouderd was, terwijl dat niet zo was. De melding komt nu alleen als het statusbestand zelf echt vervangen moet worden
 
 ### Verbeterd
-- Maandrapport: witte achtergrond en pastelkleuren per soort kaart: groen als het goed gaat, lichtoranje bij aandachtspunten, lichtrood bij kritieke punten, lichtblauw voor je werk en het onderhoudsaanbod, lila voor je advies, grijsblauw voor de vaste onderdelen
+- Maandrapport: witte achtergrond en pastelkleuren per soort kaart: groen als het goed gaat, lichtoranje bij aandachtspunten, lichtrood bij kritieke punten, lichtblauw voor je werk en het onderhoudsaanbod, lila met een vleugje blauw voor je advies, grijsblauw voor de vaste onderdelen
 - Maandrapport: aandachtspunten-kaart lichtgeel/oranje (#FFF8DC), duidelijker anders dan het lichtrood voor kritieke punten
 - "Gegevens verversen" bij een concept controleert nu eerst de websites van die klant opnieuw en haalt de verwerkersovereenkomst opnieuw op bij ftweb.nl
 
