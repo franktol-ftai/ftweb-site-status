@@ -968,7 +968,7 @@ class FTWS_Report {
 			$x     .= '<div style="font-size:14px;line-height:1.6;margin:0 0 10px;">' . nl2br( $e( $p['text'] ) ) . '</div>';
 			$x     .= '<div style="font-size:14px;line-height:1.6;font-weight:700;' . ( $advies ? 'color:#4B2FA8;' : '' ) . '">' . $e( $p['offer'] ) . '</div>';
 			$x     .= $button( $p );
-			$h     .= $advies ? $card( $x, '#F3EDFF', '#B9A2F2', 2 ) : $card( $x, '#F0F2FC', '#D7DCF4' );
+			$h     .= $advies ? $card( $x, '#F7F3FF', '#DCD0F7' ) : $card( $x, '#F0F2FC', '#D7DCF4' );
 		}
 
 		// Losse domeinen.
