@@ -89,6 +89,7 @@ class FTWS_Domains {
 				'domain'      => $d,
 				'klant'       => isset( $row['klant'] ) ? $row['klant'] : '',
 				'klantnummer' => isset( $row['klantnummer'] ) ? $row['klantnummer'] : '',
+				'soort'       => isset( $row['soort'] ) ? $row['soort'] : '',
 			);
 		}
 		foreach ( FTWS_Hub::sites_config() as $s ) {
@@ -275,6 +276,7 @@ class FTWS_Domains {
 				'ssl'          => null,
 				'expires'      => null,
 				'wned'         => isset( $wned[ $d ] ) ? $wned[ $d ] : null,
+				'soort'        => isset( $row['soort'] ) ? $row['soort'] : '',
 			);
 		}
 
@@ -287,11 +289,24 @@ class FTWS_Domains {
 		}
 		foreach ( array_chunk( $reqs, 12, true ) as $batch ) {
 			foreach ( FTWS_Util::multi_get( $batch, 20, true ) as $d => $res ) {
-				$items[ $d ]['http'] = array(
-					'code'  => $res['code'],
-					'final' => $res['error'] ? '' : $res['url'],
-					'error' => $res['error'],
-				);
+				$items[ $d ]['http'] = self::http_result( $res );
+			}
+		}
+		// Werkt https niet (bijv. certificaat van een ander domein), dan ook http proberen: veel doorverwijzingen staan alleen daar.
+		$retry = array();
+		foreach ( $items as $d => $it ) {
+			if ( ! empty( $it['http']['error'] ) ) {
+				$retry[ $d ] = array( 'url' => 'http://' . $d . '/' );
+			}
+		}
+		foreach ( array_chunk( $retry, 12, true ) as $batch ) {
+			foreach ( FTWS_Util::multi_get( $batch, 20, true ) as $d => $res ) {
+				if ( ! $res['error'] && $res['code'] < 400 ) {
+					$h                   = self::http_result( $res );
+					$h['via_http']       = true;
+					$h['https_error']    = $items[ $d ]['http']['error'];
+					$items[ $d ]['http'] = $h;
+				}
 			}
 		}
 
@@ -400,7 +415,14 @@ class FTWS_Domains {
 			$add( 'orange', 'Alleen www werkt, het hoofddomein zelf heeft geen A-record', 'dns' );
 		}
 
-		if ( $it['http'] ) {
+		$reg = self::is_registration_only( $it );
+		if ( $reg ) {
+			$add( 'info', 'Alleen registratie, geen website' . ( 'registratie' === ( isset( $it['soort'] ) ? $it['soort'] : '' ) ? '' : ' (standaardpagina van de server)' ), 'dns' );
+		}
+		if ( ! $reg && ! empty( $it['http']['via_http'] ) ) {
+			$add( 'orange', ( self::redirect_target( $it ) ? 'Doorverwijzing' : 'Website' ) . ' werkt alleen via http, https geeft: ' . $it['http']['https_error'], 'ssl' );
+		}
+		if ( $it['http'] && ! $reg && empty( $it['http']['via_http'] ) ) {
 			$h = $it['http'];
 			if ( $h['error'] ) {
 				$add( $it['is_site'] ? 'red' : 'orange', 'Website reageert niet via https: ' . $h['error'], 'web' );
@@ -411,7 +433,7 @@ class FTWS_Domains {
 			}
 		}
 
-		if ( $it['a'] && $it['ssl'] ) {
+		if ( $it['a'] && $it['ssl'] && ! $reg && empty( $it['http']['via_http'] ) ) {
 			$s = $it['ssl'];
 			if ( ! empty( $s['error'] ) ) {
 				$add( 'orange', 'Geen werkend SSL: ' . $s['error'], 'ssl' );
@@ -465,6 +487,44 @@ class FTWS_Domains {
 	}
 
 	/* ------------------------------------------------------------------ */
+
+	/** Standaardpagina's van hosters en parkeerpagina's: er staat geen eigen website. */
+	const PARKED_PATTERNS = '/webserver is functioning normally|apache is functioning normally|welcome to the home of|to change this page, upload your website|this domain (name )?(is|has been) (registered|parked)|deze domeinnaam is (geregistreerd|gereserveerd)|domain (is )?parked|parkingcrew|sedoparking|bodis\.com|the site you were looking for couldn.t be found|site is created successfully|default page.{0,40}siteground|siteground.{0,80}default page|nginx!<\/h1>|future home of something quite cool/i';
+
+	/** Antwoord van de website: code, eindadres, doorverwijzing in de pagina (meta refresh of JavaScript), parkeerpagina. */
+	private static function http_result( $res ) {
+		$h = array(
+			'code'   => $res['code'],
+			'final'  => $res['error'] ? '' : $res['url'],
+			'error'  => $res['error'],
+			'parked' => false,
+		);
+		if ( $res['error'] || '' === (string) $res['body'] ) {
+			return $h;
+		}
+		$body = substr( (string) $res['body'], 0, 200000 );
+		$url  = '';
+		if ( preg_match( '/<meta[^>]+http-equiv=["\']?refresh["\']?[^>]*content=["\']?\s*\d+\s*;\s*url\s*=\s*["\']?([^"\'>\s]+)/i', $body, $m ) ) {
+			$url = $m[1];
+		} elseif ( strlen( $body ) < 5000 && preg_match( '/(?:window\.|document\.|top\.)?location(?:\.href)?\s*=\s*["\']([^"\']+)["\']|location\.replace\(\s*["\']([^"\']+)/i', $body, $m ) ) {
+			$url = ! empty( $m[1] ) ? $m[1] : $m[2];
+		}
+		if ( $url && preg_match( '#^https?://#i', $url ) ) {
+			$h['final'] = $url;
+			$h['meta']  = true;
+		} elseif ( strlen( $body ) < 30000 && preg_match( self::PARKED_PATTERNS, $body ) ) {
+			$h['parked'] = true;
+		}
+		return $h;
+	}
+
+	/** Alleen registratie: door Frank zo ingesteld, of de server toont alleen een standaardpagina. */
+	public static function is_registration_only( $it ) {
+		if ( ! empty( $it['is_site'] ) ) {
+			return false;
+		}
+		return 'registratie' === ( isset( $it['soort'] ) ? $it['soort'] : '' ) || ( ! empty( $it['http']['parked'] ) && ! self::redirect_target( $it ) );
+	}
 
 	public static function redirect_target( $it ) {
 		if ( empty( $it['http']['final'] ) ) {

@@ -1,7 +1,12 @@
 # Changelog
 
 ## 1.6.6
+### Nieuw
+- Domeinen met alleen een registratie (geen website) krijgen de soort "Alleen registratie", met een eigen filterknop. Stel het in bij het domein (Soort: Alleen registratie), of het dashboard herkent het zelf aan een standaardpagina van de server. Geen meldingen meer over website en SSL bij die domeinen
+
 ### Verbeterd
+- Labels op de kaart: "Hosting …" voor de server en "Registratie WNed" voor de domeinregistratie, zodat er niet meer twee keer "WNed" staat
+- Doorverwijzingen worden beter herkend: werkt https niet, dan probeert de check ook http, en doorverwijzingen in de pagina zelf (meta refresh of JavaScript) tellen ook mee. Werkt een doorverwijzing alleen via http, dan krijg je daar een oranje melding over
 - Maandrapport: de advieskaart voor een nieuwe website sluit af met "Wil je weten wat de mogelijkheden zijn? Beantwoord deze mail, dan neem ik contact met je op."
 
 ### Opgelost

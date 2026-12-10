@@ -212,6 +212,7 @@ class FTWS_Editor {
 			'domain'      => $d,
 			'klant'       => self::field( 'naam' ),
 			'klantnummer' => $nr,
+			'soort'       => self::choice( 'soort', array( 'registratie' ) ),
 		);
 		ksort( $list );
 		update_option( FTWS_Domains::OPT_LIST, array_values( $list ), false );

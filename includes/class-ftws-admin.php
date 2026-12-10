@@ -213,6 +213,7 @@ class FTWS_Admin {
 				'dmarc'    => $it['dmarc'] ? $it['dmarc'] : 'geen',
 				'http'     => $it['http'],
 				'redirect' => FTWS_Domains::redirect_target( $it ),
+				'registratie' => FTWS_Domains::is_registration_only( $it ),
 				'ssl_days' => isset( $it['ssl']['days_left'] ) ? $it['ssl']['days_left'] : null,
 				'expires'  => isset( $it['expires']['days'] ) ? $it['expires']['days'] : ( isset( $it['expires']['status'] ) ? $it['expires']['status'] : '' ),
 				'wned'     => isset( $it['wned'] ) ? $it['wned'] : null,
