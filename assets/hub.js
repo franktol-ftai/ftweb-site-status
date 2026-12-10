@@ -581,7 +581,7 @@
 	/* Overzicht (nieuw): domeinen en websites samen                     */
 	/* ---------------------------------------------------------------- */
 
-	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Niet gekoppeld', registratie: 'Alleen registratie', mail: 'Alleen mail', parked: 'Geparkeerd', pending: 'Nog niet gecontroleerd' };
+	var KIND_LABEL = { wordpress: 'WordPress', 'static': 'Statisch', redirect: 'Doorverwijzing', web: 'Niet gekoppeld', registratie: 'Domeinregistratie', mail: 'Alleen mail', parked: 'Geparkeerd', pending: 'Nog niet gecontroleerd' };
 	var KIND_ORDER = { wordpress: 0, 'static': 0, web: 1, redirect: 2, registratie: 3, mail: 4, parked: 5, pending: 6 };
 
 	function domainKind(d) {
@@ -706,7 +706,8 @@
 		} else {
 			c.push(chip(KIND_LABEL[r.kind], 'ftws-chip-quiet'));
 		}
-		if (r.hosting && r.hosting !== 'Onbekend' && r.kind !== 'registratie' && r.kind !== 'mail' && r.kind !== 'parked') { c.push(chip(r.site ? r.hosting : 'Hosting ' + r.hosting, '', 'Server waar de website staat')); }
+		if (r.kind === 'registratie') { c.push(chip('Geen hosting', 'ftws-chip-quiet')); }
+		else if (r.hosting && r.hosting !== 'Onbekend' && r.kind !== 'mail' && r.kind !== 'parked') { c.push(chip(r.site ? r.hosting : 'Hosting ' + r.hosting, '', 'Server waar de website staat')); }
 		if (r.php) { c.push(chip('PHP ' + r.php, 'ftws-chip-mono')); }
 		if (r.wp) { c.push(chip('WP ' + r.wp, 'ftws-chip-mono')); }
 		var ck = r.site ? cookiesText(r) : '';
@@ -835,7 +836,7 @@
 
 		var state = { kind: 'site', sort: 'urgentie', reg: 'actief' };
 		function regTest(r) { return state.reg === 'alle' ? true : state.reg === 'opgezegd' ? isCancelled(r) : !isCancelled(r); }
-		var KINDS = [['site', 'Websites'], ['redirect', 'Doorverwijzingen'], ['web', 'Niet gekoppeld'], ['registratie', 'Alleen registratie'], ['mail', 'Alleen mail'], ['parked', 'Geparkeerd'], ['all', 'Alle']];
+		var KINDS = [['site', 'Websites'], ['redirect', 'Doorverwijzingen'], ['web', 'Niet gekoppeld'], ['registratie', 'Domeinregistratie'], ['mail', 'Alleen mail'], ['parked', 'Geparkeerd'], ['all', 'Alle']];
 		function kindTest(r, k) { return k === 'all' ? true : k === 'site' ? !!r.site : r.kind === k; }
 		var CATS = { updates: 'Updates', php: 'PHP', ssl: 'SSL', beveiliging: 'Beveiliging', mail: 'Mail', dns: 'DNS', web: 'Website', domein: 'Domein verloopt', licentie: 'Licenties', eigen: 'Eigen plugins', techniek: 'Techniek', privacy: 'Privacy', activiteit: 'Slapende sites', bereik: 'Niet bereikbaar' };
 		var SELECTS = [
@@ -1262,7 +1263,7 @@
 		var inputs = modal(domain ? 'Domein bewerken: ' + domain : 'Domein toevoegen', [
 			{ title: 'Domein', intro: auto ? el('p', { class: 'ftws-muted', text: 'Dit domein komt automatisch mee via een website. Opslaan zet het ook in de domeinlijst.' }) : null, fields: [
 				{ key: 'domain', label: 'Domein', placeholder: 'voorbeeld.nl', wide: true },
-				{ key: 'soort', label: 'Soort', options: [{ value: '', label: 'Automatisch herkennen' }, { value: 'registratie', label: 'Alleen registratie (geen website)' }], help: 'Bij alleen registratie geen meldingen over website en SSL.' }
+				{ key: 'soort', label: 'Soort', options: [{ value: '', label: 'Automatisch herkennen' }, { value: 'registratie', label: 'Domeinregistratie (geen hosting)' }], help: 'Bij domeinregistratie geen meldingen over website en SSL.' }
 			] },
 			{ title: 'Klant', fields: [
 				{ key: 'klantnummer', label: 'Klantnummer', list: 'ftws-client-list' },

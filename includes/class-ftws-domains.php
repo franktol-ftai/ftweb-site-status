@@ -407,7 +407,10 @@ class FTWS_Domains {
 		}
 
 		$has_web = $it['a'] || $it['www'];
-		if ( ! $has_web && ! $it['mx'] ) {
+		$reg = self::is_registration_only( $it );
+		if ( $reg ) {
+			// Domeinregistratie: geen meldingen over website of DNS-opzet.
+		} elseif ( ! $has_web && ! $it['mx'] ) {
 			$add( 'info', 'Geen website en geen mail (geparkeerd of ongebruikt?)', 'dns' );
 		} elseif ( ! $has_web ) {
 			$add( 'info', 'Alleen mail, geen website', 'dns' );
@@ -415,9 +418,8 @@ class FTWS_Domains {
 			$add( 'orange', 'Alleen www werkt, het hoofddomein zelf heeft geen A-record', 'dns' );
 		}
 
-		$reg = self::is_registration_only( $it );
 		if ( $reg ) {
-			$add( 'info', 'Alleen registratie, geen website' . ( 'registratie' === ( isset( $it['soort'] ) ? $it['soort'] : '' ) ? '' : ' (standaardpagina van de server)' ), 'dns' );
+			$add( 'info', 'Domeinregistratie, geen hosting' . ( 'registratie' === ( isset( $it['soort'] ) ? $it['soort'] : '' ) ? '' : ' (standaardpagina van de server gevonden)' ), 'dns' );
 		}
 		if ( ! $reg && ! empty( $it['http']['via_http'] ) ) {
 			$add( 'orange', ( self::redirect_target( $it ) ? 'Doorverwijzing' : 'Website' ) . ' werkt alleen via http, https geeft: ' . $it['http']['https_error'], 'ssl' );
