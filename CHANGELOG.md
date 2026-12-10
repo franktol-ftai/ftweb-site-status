@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.6.6
+### Verbeterd
+- Maandrapport: de advieskaart voor een nieuwe website sluit af met "Wil je weten wat de mogelijkheden zijn? Beantwoord deze mail, dan neem ik contact met je op."
+
 ### Opgelost
 - Sites op SiteGround Cloud werden soms als SG GoGeek herkend. Vul bij één site per Cloud-server de hosting in (SG Cloud); alle andere sites op dezelfde server krijgen dan automatisch dezelfde hosting. Een ingevulde hosting gaat altijd voor
 
