@@ -2,6 +2,7 @@
 
 ## 1.6.4
 ### Verbeterd
+- De sitenaam linksboven in de zwarte WordPress-balk brengt je naar het dashboard op de voorkant (geheim adres), met "FTWeb Status" in het uitklapmenu
 - Komt de knop voor de verwerkersovereenkomst niet in het rapport, dan staat onder "Alleen voor jou" waarom (geen uitnodiging gevonden, koppelplugin te oud, hosting op Extern, enzovoort)
 - Instellingen > Koppeling met ftweb.nl toont de versie van de koppelplugin
 

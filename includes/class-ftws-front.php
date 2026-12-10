@@ -26,6 +26,27 @@ class FTWS_Front {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'route' ), 0 );
 		add_action( 'login_init', array( __CLASS__, 'guard_login' ), 0 );
+		add_action( 'admin_bar_menu', array( __CLASS__, 'admin_bar' ), 100 );
+	}
+
+	/** Sitenaam linksboven in de zwarte balk wijst naar het dashboard op de voorkant, plus een menu-item. */
+	public static function admin_bar( $bar ) {
+		if ( ! self::enabled() || ! current_user_can( 'manage_options' ) || FTWS_Admin::hidden_for_current_user() ) {
+			return;
+		}
+		$node = $bar->get_node( 'site-name' );
+		if ( $node ) {
+			$node->href = self::url();
+			$bar->add_node( (array) $node );
+		}
+		$bar->add_node(
+			array(
+				'parent' => 'site-name',
+				'id'     => 'ftws-front',
+				'title'  => 'FTWeb Status',
+				'href'   => self::url(),
+			)
+		);
 	}
 
 	public static function cfg() {
