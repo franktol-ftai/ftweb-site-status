@@ -3,6 +3,8 @@
 ## 1.6.2
 ### Verbeterd
 - Maandrapport: kortere zin bij de verlenging ("Je abonnement … wordt verlengd op …")
+- Maandrapport: advies voor een nieuwe website staat in een opvallende lichtpaarse kaart "Mijn advies: een nieuwe website", met uitleg waarom sleutelen aan het oude thema tijd en geld blijft kosten. De PHP-notitie verwijst ernaar
+- Maandrapport: lichtere achtergrond van de mail
 
 ## 1.6.1
 ### Verbeterd

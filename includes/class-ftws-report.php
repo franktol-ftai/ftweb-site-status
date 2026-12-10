@@ -351,7 +351,7 @@ class FTWS_Report {
 				$out['internal'][] = $host . ': geen verlengdatum ingevuld bij het hostingabonnement, dus geen verlengdatum in het rapport.';
 			}
 			if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
-				$out['points'][] = self::point( $host . '|nieuw', 'kans', 'Tijd voor een nieuwe website?', $host . ' is gebouwd op techniek die niet meer wordt bijgewerkt. Daardoor kan de server niet over op een nieuwere, veiligere PHP-versie en kunnen updates niet meer allemaal worden geïnstalleerd. Een nieuwe website lost dat in één keer op: veilig, snel, goed te vinden in Google en prettig op de telefoon.', 'Ik denk graag met je mee over een nieuwe website. Beantwoord deze mail, dan plannen we een moment.' );
+				$out['points'][] = self::point( $host . '|nieuw', 'kans', 'Mijn advies: een nieuwe website', 'Je website is gebouwd op een thema dat niet meer wordt onderhouden. Daardoor kan hij niet over op een nieuwere PHP-versie, en blijven er updates liggen. Het thema aanpassen zodat het weer werkt is veel uitzoekwerk, en bij de volgende PHP-versie of WordPress-update begint dat opnieuw. Dat kost steeds tijd en geld, zonder dat je er een betere website voor terugkrijgt.' . "\n\n" . 'Mijn advies is daarom om een nieuwe website te laten bouwen. Die is veilig, snel, goed te vinden in Google en prettig op de telefoon, en daarna kan alles weer gewoon bijgewerkt worden.', 'Zin om erover te praten? Beantwoord deze mail, dan plannen we een moment.' );
 			}
 			if ( $site['speed'] && null !== $site['speed']['mobile'] && $site['speed']['mobile'] >= 90 ) {
 				$site['good'][] = 'Je site is snel: score ' . $site['speed']['mobile'] . ' van de 100 op mobiel.';
@@ -647,11 +647,11 @@ class FTWS_Report {
 					} elseif ( $eol ) {
 						$txt .= ' Deze versie krijgt nog beveiligingsupdates tot ' . wp_date( 'j F Y', $eol ) . '.';
 					}
-					if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
-						$txt .= ' Overstappen op een nieuwere versie kan bij deze website niet zonder hem opnieuw te bouwen.';
-					}
 					if ( ! empty( $cfg['blocked'] ) ) {
 						$txt .= 1 === count( $cfg['blocked'] ) ? ' Daardoor kan een update van een onderdeel van je website niet worden geïnstalleerd.' : ' Daardoor kunnen ' . count( $cfg['blocked'] ) . ' updates van onderdelen van je website niet worden geïnstalleerd.';
+					}
+					if ( 'nieuw' === ( isset( $cfg['advies'] ) ? $cfg['advies'] : '' ) ) {
+						$txt .= ' Zie ook mijn advies hieronder.';
 					}
 					$out[]      = self::point( $k, $f['level'], 'Verouderde PHP-versie', $txt );
 					$seen[ $k ] = 1;
@@ -844,17 +844,17 @@ class FTWS_Report {
 		}
 		$font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 		$h    = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e( self::subject( $r ) ) . '</title></head>';
-		$h   .= '<body style="margin:0;padding:0;background:#F3F6FD;' . $font . 'color:' . $navy . ';">';
+		$h   .= '<body style="margin:0;padding:0;background:#F8FAFE;' . $font . 'color:' . $navy . ';">';
 		$h   .= '<div style="display:none;max-height:0;overflow:hidden;">' . $e( $lvl_txt[ $level ] . '. Wat er goed gaat, wat ik deed en waar nog winst zit.' ) . '</div>';
-		$h   .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6FD;"><tr><td align="center" style="padding:24px 12px;">';
+		$h   .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFE;"><tr><td align="center" style="padding:24px 12px;">';
 		$h   .= '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">';
 
 		// Kop.
 		$logo = '<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;vertical-align:middle;margin-right:10px;"><tr><td style="width:9px;height:9px;background:#8BC34A;border-radius:2px;font-size:0;">&nbsp;</td><td style="width:2px;font-size:0;">&nbsp;</td><td style="width:9px;height:9px;background:#2F6BFF;border-radius:2px;font-size:0;">&nbsp;</td></tr><tr><td colspan="3" style="height:2px;font-size:0;line-height:2px;">&nbsp;</td></tr><tr><td style="width:9px;height:9px;background:#3FB8E0;border-radius:2px;font-size:0;">&nbsp;</td><td style="width:2px;font-size:0;">&nbsp;</td><td style="width:9px;height:9px;background:#2F6BFF;border-radius:2px;font-size:0;">&nbsp;</td></tr></table>';
 		$h   .= '<tr><td style="padding:4px 4px 16px;font-size:15px;font-weight:700;">' . $logo . $e( $cfg['from_name'] ) . '</td></tr>';
 
-		$card = function ( $inner, $bg = '#FFFFFF', $border = '#DCE3F3' ) {
-			return '<tr><td style="background:' . $bg . ';border:1px solid ' . $border . ';border-radius:12px;padding:22px 24px;">' . $inner . '</td></tr><tr><td style="height:14px;font-size:0;line-height:14px;">&nbsp;</td></tr>';
+		$card = function ( $inner, $bg = '#FFFFFF', $border = '#DCE3F3', $bw = 1 ) {
+			return '<tr><td style="background:' . $bg . ';border:' . (int) $bw . 'px solid ' . $border . ';border-radius:12px;padding:22px 24px;">' . $inner . '</td></tr><tr><td style="height:14px;font-size:0;line-height:14px;">&nbsp;</td></tr>';
 		};
 
 		// Status + intro.
@@ -963,11 +963,12 @@ class FTWS_Report {
 			$h .= $card( $x, '#EEF7F1', '#CDE6D5' );
 		}
 		foreach ( $kans as $p ) {
-			$x  = '<div style="font-size:16px;font-weight:700;margin:0 0 6px;">' . $e( $p['title'] ) . '</div>';
-			$x .= '<div style="font-size:14px;line-height:1.6;margin:0 0 6px;">' . $e( $p['text'] ) . '</div>';
-			$x .= '<div style="font-size:14px;line-height:1.6;font-weight:700;">' . $e( $p['offer'] ) . '</div>';
-			$x .= $button( $p );
-			$h .= $card( $x, '#F0F2FC', '#D7DCF4' );
+			$advies = '|nieuw' === substr( $p['key'], -6 );
+			$x      = '<div style="font-size:' . ( $advies ? '18' : '16' ) . 'px;font-weight:700;margin:0 0 8px;color:' . ( $advies ? '#4B2FA8' : $navy ) . ';">' . $e( $p['title'] ) . '</div>';
+			$x     .= '<div style="font-size:14px;line-height:1.6;margin:0 0 10px;">' . nl2br( $e( $p['text'] ) ) . '</div>';
+			$x     .= '<div style="font-size:14px;line-height:1.6;font-weight:700;' . ( $advies ? 'color:#4B2FA8;' : '' ) . '">' . $e( $p['offer'] ) . '</div>';
+			$x     .= $button( $p );
+			$h     .= $advies ? $card( $x, '#F3EDFF', '#B9A2F2', 2 ) : $card( $x, '#F0F2FC', '#D7DCF4' );
 		}
 
 		// Losse domeinen.
