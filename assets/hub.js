@@ -400,6 +400,11 @@
 		return c.avg === 'nee' ? 'niet getekend' : 'onbekend';
 	}
 
+	function shortRegistrar(n) {
+		var x = String(n).replace(/\b(B\.?V\.?|N\.?V\.?|Inc\.?|Ltd\.?|LLC|GmbH|S\.?A\.?)\b\.?/gi, '').replace(/[,\s]+$/, '').trim();
+		return x.length > 28 ? x.slice(0, 26) + '…' : x;
+	}
+
 	function isCancelled(r) { return !!(r.dom && r.dom.cancelled); }
 
 	function wnedText(w) {
@@ -681,7 +686,7 @@
 			['SPF', d.spf_raw.join(' | ') || (d.mx.length ? 'ontbreekt' : '-')], ['DMARC', d.mx.length ? d.dmarc : '-'],
 			['SSL', d.ssl_days !== null ? d.ssl_days + ' dagen geldig' : '-'],
 			['Verloopt', typeof d.expires === 'number' ? (d.expires < 0 ? 'verlopen' : 'over ' + d.expires + ' dagen') : d.expires],
-			['Registratie', d.wned ? wnedText(d.wned) : ''],
+			['Registratie', d.wned ? wnedText(d.wned) : (d.registrar ? 'bij ' + d.registrar + (d.reg_states && d.reg_states.length ? ', status ' + d.reg_states.join(', ') : '') + (d.expires === 'n.v.t.' ? ', vervaldatum niet openbaar' : '') : '')],
 			['Inkoop', d.inkoop && typeof d.inkoop.verlengen === 'number' ? eur(d.inkoop.verlengen) + ' per jaar (.' + d.inkoop.tld + ', excl. btw)' : '']
 		]));
 		if (aliases && aliases.length) {
@@ -719,6 +724,7 @@
 		var cl = r.klantnr && D.clients ? D.clients[r.klantnr] : null;
 		if (r.site && cl && cl.avg_open && cl.avg !== 'ja') { c.push(chip('Verwerkersovk. uitgenodigd', 'ftws-chip-cream')); }
 		else if (r.site && r.avg === 'nee') { c.push(chip('Verwerkersovk. ontbreekt', 'ftws-chip-salmon')); }
+		if (r.dom && !r.dom.wned && r.dom.registrar) { c.push(chip('Registratie ' + shortRegistrar(r.dom.registrar), 'ftws-chip-quiet', 'Registrar: ' + r.dom.registrar)); }
 		if (r.dom && r.dom.wned) {
 			var wl = 'Registratie WNed' + (r.dom.cancelled ? ' · opgezegd' : r.dom.wned.auto_renew === false ? ' · niet auto' : '');
 			c.push(chip(wl, r.dom.wned.auto_renew === false && !r.dom.cancelled ? 'ftws-chip-salmon' : 'ftws-chip-quiet', 'Registratie'));

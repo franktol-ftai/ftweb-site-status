@@ -351,15 +351,14 @@ class FTWS_Domains {
 	/**
 	 * Vervaldatum via RDAP. .nl-domeinen hebben geen openbare vervaldatum (SIDN verlengt automatisch).
 	 */
+	/**
+	 * Registratiegegevens via RDAP (rdap.org verwijst door naar de juiste registry, voor .nl naar SIDN):
+	 * vervaldatum (niet openbaar bij .nl), registrar en status. Een week bewaard.
+	 */
 	private static function expiry( $d, &$cache ) {
-		$tld = substr( strrchr( $d, '.' ), 1 );
-		if ( in_array( $tld, array( 'nl', 'be', 'frl', 'amsterdam' ), true ) ) {
-			return array( 'status' => 'n.v.t.' );
-		}
-		if ( isset( $cache[ $d ] ) && ( time() - $cache[ $d ]['checked'] ) < self::RDAP_CACHE_DAYS * DAY_IN_SECONDS ) {
+		if ( isset( $cache[ $d ] ) && ( time() - $cache[ $d ]['checked'] ) < self::RDAP_CACHE_DAYS * DAY_IN_SECONDS && isset( $cache[ $d ]['result']['v'] ) ) {
 			return $cache[ $d ]['result'];
 		}
-		$result = array( 'status' => 'onbekend' );
 		$res    = wp_remote_get(
 			'https://rdap.org/domain/' . rawurlencode( $d ),
 			array(
@@ -368,25 +367,59 @@ class FTWS_Domains {
 				'headers'     => array( 'Accept' => 'application/rdap+json' ),
 			)
 		);
-		if ( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ) {
-			$json = json_decode( wp_remote_retrieve_body( $res ), true );
-			if ( ! empty( $json['events'] ) ) {
-				foreach ( $json['events'] as $ev ) {
-					if ( isset( $ev['eventAction'], $ev['eventDate'] ) && 'expiration' === $ev['eventAction'] ) {
-						$ts     = strtotime( $ev['eventDate'] );
-						$result = array(
-							'status' => 'ok',
-							'date'   => $ts,
-							'days'   => (int) floor( ( $ts - time() ) / DAY_IN_SECONDS ),
-						);
-					}
-				}
-			}
-		}
+		$result = self::parse_rdap( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ? json_decode( wp_remote_retrieve_body( $res ), true ) : null, $d );
 		$cache[ $d ] = array(
 			'checked' => time(),
 			'result'  => $result,
 		);
+		return $result;
+	}
+
+	/** RDAP-antwoord lezen. */
+	public static function parse_rdap( $json, $d ) {
+		$tld    = substr( strrchr( $d, '.' ), 1 );
+		$result = array(
+			'v'         => 2,
+			'status'    => in_array( $tld, array( 'nl', 'be', 'frl', 'amsterdam' ), true ) ? 'n.v.t.' : 'onbekend',
+			'registrar' => '',
+			'states'    => array(),
+		);
+		if ( ! is_array( $json ) ) {
+			return $result;
+		}
+		foreach ( isset( $json['events'] ) ? (array) $json['events'] : array() as $ev ) {
+			if ( isset( $ev['eventAction'], $ev['eventDate'] ) && 'expiration' === $ev['eventAction'] ) {
+				$ts               = strtotime( $ev['eventDate'] );
+				$result['status'] = 'ok';
+				$result['date']   = $ts;
+				$result['days']   = (int) floor( ( $ts - time() ) / DAY_IN_SECONDS );
+			}
+		}
+		$result['states'] = array_values( array_map( 'strval', isset( $json['status'] ) ? (array) $json['status'] : array() ) );
+		$find             = function ( $entities ) use ( &$find ) {
+			foreach ( (array) $entities as $e ) {
+				if ( ! empty( $e['roles'] ) && in_array( 'registrar', (array) $e['roles'], true ) ) {
+					if ( ! empty( $e['vcardArray'][1] ) ) {
+						foreach ( $e['vcardArray'][1] as $prop ) {
+							if ( isset( $prop[0], $prop[3] ) && 'fn' === $prop[0] && is_string( $prop[3] ) ) {
+								return $prop[3];
+							}
+						}
+					}
+					if ( ! empty( $e['handle'] ) ) {
+						return (string) $e['handle'];
+					}
+				}
+				if ( ! empty( $e['entities'] ) ) {
+					$x = $find( $e['entities'] );
+					if ( $x ) {
+						return $x;
+					}
+				}
+			}
+			return '';
+		};
+		$result['registrar'] = sanitize_text_field( $find( isset( $json['entities'] ) ? $json['entities'] : array() ) );
 		return $result;
 	}
 
@@ -399,6 +432,15 @@ class FTWS_Domains {
 				'cat'   => $cat,
 			);
 		};
+
+		// Status bij de registry (RDAP), voor domeinen die niet via WNed lopen.
+		$states = isset( $it['expires']['states'] ) ? (array) $it['expires']['states'] : array();
+		foreach ( $states as $st ) {
+			if ( preg_match( '/inactive|quarantine|redemption|pending ?delete|hold|suspend/i', $st ) && empty( $it['wned'] ) ) {
+				$add( 'red', 'Status bij de registry: ' . $st, 'domein' );
+				break;
+			}
+		}
 
 		// Opgezegd bij WNed: geen alarm, alleen ter info.
 		if ( ! empty( $it['wned']['staat'] ) && 'opgezegd' === $it['wned']['staat'] ) {

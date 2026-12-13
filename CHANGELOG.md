@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.8
+### Nieuw
+- Domeinen die niet via WNed lopen: het dashboard haalt bij de registry op bij welke registrar het domein staat en wat de status is. Je ziet een label "Registratie …" op de kaart en de details bij Registratie. Bij .nl-domeinen is de vervaldatum niet openbaar; staat een domein bij de registry op inactief, quarantaine of opheffing, dan krijg je een rode melding
+
 ## 1.6.7
 ### Nieuw
 - Domeinen met alleen een registratie (geen website) krijgen de soort "Domeinregistratie" met het label "Geen hosting" en een eigen filterknop. Stel het in bij het domein (Soort: Domeinregistratie), of het dashboard herkent het zelf aan een standaardpagina van de server. Geen meldingen meer over website, SSL en DNS bij die domeinen
