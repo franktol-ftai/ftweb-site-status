@@ -299,6 +299,9 @@ class FTWS_Report {
 				}
 				return null;
 			};
+			if ( $site['ssl'] && ! $has( 'ssl' ) ) {
+				$site['good'][] = 'De beveiligde verbinding (https) is in orde.';
+			}
 			$pu = $rep ? self::pending_updates( $rep ) : null;
 			if ( 'wordpress' === $type && $rep && ! $pu['open'] && ! $pu['blocked'] ) {
 				$site['good'][] = 'WordPress' . ( $site['wp'] ? ' (' . $site['wp'] . ')' : '' ) . ', thema en plugins zijn bijgewerkt.';
@@ -914,19 +917,29 @@ class FTWS_Report {
 					$diff  = $s['speed']['mobile'] - $s['speed']['prev_mobile'];
 					$delta = ' (' . ( $diff > 0 ? '+' : '' ) . $diff . ')';
 				}
-				$tiles[] = array( $s['speed']['mobile'] . '/100' . $delta, 'snelheid mobiel' );
+				$tiles[] = array( $s['speed']['mobile'] . '%' . $delta, 'snelheid mobiel' );
 				if ( null !== $s['speed']['desktop'] ) {
-					$tiles[] = array( $s['speed']['desktop'] . '/100', 'snelheid desktop' );
+					$tiles[] = array( $s['speed']['desktop'] . '%', 'snelheid desktop' );
 				}
 			}
 			if ( $s['ssl'] && $s['ssl'] > time() ) {
-				$tiles[] = array( "\u{1F512}", 'beveiligde verbinding' );
+				$tiles[] = array( "\u{1F512}", 'ssl actief' );
 			}
-			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr>';
-			foreach ( $tiles as $i => $t ) {
-				$x .= ( $i ? '<td style="width:8px;font-size:0;">&nbsp;</td>' : '' ) . '<td style="background:#FFFFFF;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $t[0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $t[1] ) . '</div></td>';
+			// Twee tegels per rij, zodat ze ook op een telefoon passen.
+			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;">';
+			foreach ( array_chunk( $tiles, 2 ) as $r => $row ) {
+				$x .= ( $r ? '<tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>' : '' ) . '<tr>';
+				foreach ( array( 0, 1 ) as $i ) {
+					$x .= $i ? '<td style="width:8px;font-size:0;">&nbsp;</td>' : '';
+					if ( isset( $row[ $i ] ) ) {
+						$x .= '<td width="50%" style="width:50%;background:#FFFFFF;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $row[ $i ][0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $row[ $i ][1] ) . '</div></td>';
+					} else {
+						$x .= '<td width="50%" style="width:50%;font-size:0;">&nbsp;</td>';
+					}
+				}
+				$x .= '</tr>';
 			}
-			$x .= '</tr></table>';
+			$x .= '</table>';
 			if ( $s['good'] ) {
 				$x .= '<div style="font-size:14px;font-weight:700;margin:16px 0 6px;">Wat goed gaat</div>';
 				foreach ( $s['good'] as $g ) {
