@@ -142,7 +142,7 @@
 .ftws-empty { background: #fff; border: 1px dashed var(--ftws-line); border-radius: 12px; padding: 20px; text-align: center; color: var(--ftws-muted); }
 /* kaarten */
 .ftws-cards { display: flex; flex-direction: column; gap: 10px; }
-.ftws-card { background: #fff; border: 1px solid var(--ftws-line); border-left-width: 4px; border-radius: 12px; padding: 12px 16px; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 14px; align-items: start; cursor: pointer; transition: box-shadow .15s; }
+.ftws-card { background: #fff; border: 1px solid var(--ftws-line); border-left-width: 4px; border-radius: 12px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: start; cursor: pointer; transition: box-shadow .15s; }
 .ftws-card:hover { box-shadow: 0 4px 16px rgba(30, 42, 94, .08); }
 .ftws-card-red { border-left-color: var(--ftws-bad); } .ftws-card-orange { border-left-color: var(--ftws-warn); } .ftws-card-green { border-left-color: var(--ftws-ok); }
 .ftws-card > .ftws-dot { margin-top: 7px; }
@@ -192,7 +192,7 @@
 .ftws-subrow input, .ftws-subrow select { width: 100%; max-width: none; min-width: 0; }
 .ftws-subhead { font-size: 12px; font-weight: 700; color: #6B7393; margin-bottom: 4px; }
 .ftws-modal .ftws-ico { border: 0; background: none; color: #6B7393; cursor: pointer; }
-@media (max-width: 960px) { .ftws-detail-grid { grid-template-columns: 1fr; } .ftws-card { grid-template-columns: auto 1fr; } .ftws-card-right { grid-column: 2; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .ftws-search { min-width: 200px; } }
+@media (max-width: 960px) { .ftws-detail-grid { grid-template-columns: 1fr; } .ftws-card { grid-template-columns: 1fr; } .ftws-card-right { grid-column: 1; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .ftws-search { min-width: 200px; } }
 @media (max-width: 700px) { .ftws-subrow { grid-template-columns: 1fr 1fr; } }
 
 /* 1.4.0: koppeling met ftweb.nl */

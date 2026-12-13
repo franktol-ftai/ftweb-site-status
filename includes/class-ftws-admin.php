@@ -220,7 +220,7 @@ class FTWS_Admin {
 				'expires'  => isset( $it['expires']['days'] ) ? $it['expires']['days'] : ( isset( $it['expires']['status'] ) ? $it['expires']['status'] : '' ),
 				'wned'     => isset( $it['wned'] ) ? $it['wned'] : null,
 				'cancelled' => ! empty( $it['cancelled'] ),
-				'inkoop'   => FTWS_Ftweb::price_for( $it['domain'] ),
+				'inkoop'   => ! empty( $it['wned'] ) ? FTWS_Ftweb::price_for( $it['domain'] ) : null, // alleen bij domeinen die echt bij WNed staan
 				'flags'    => $it['flags'],
 			);
 		}

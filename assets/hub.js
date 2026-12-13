@@ -808,7 +808,7 @@
 		if (r.kind === 'redirect' && r.dom && r.dom.redirect) { title.appendChild(el('span', { class: 'ftws-muted', text: '→ ' + r.dom.redirect })); }
 		if (r.aliases.length) { title.appendChild(chip('+' + r.aliases.length + ' domein' + (r.aliases.length > 1 ? 'en' : ''), '', 'Verwijzen hierheen: ' + r.aliases.map(function (a) { return a.domain; }).join(', '))); }
 		var mid = el('div', { class: 'ftws-card-main' }, [title, cardChips(r), cardMeta(r), cardMoney(r)]);
-		var c = el('div', { class: 'ftws-card ftws-card-' + (isCancelled(r) ? 'cancelled' : r.level) }, [dot(isCancelled(r) ? 'info' : r.level), mid, right]);
+		var c = el('div', { class: 'ftws-card ftws-card-' + (isCancelled(r) ? 'cancelled' : r.level) }, [mid, right]);
 		function toggle() {
 			if (!detail) { detail = cardDetail(r); c.appendChild(detail); more.textContent = 'Details ▴'; c.classList.add('open'); return; }
 			var hidden = detail.hasAttribute('hidden');
