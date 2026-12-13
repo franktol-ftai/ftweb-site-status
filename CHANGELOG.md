@@ -1,6 +1,10 @@
 # Changelog
 
 
+
+## 1.7.1
+- Rapport: tussen de tegels zit nu ook horizontaal 8 px ruimte, net als verticaal.
+- Rapport: slotzin van de Contentservice-kaart aangepast ("Contentservice is mogelijk voor € 19,00 per maand (ex btw). Meteen regelen?").
 ## 1.7.0
 - Rapport: de tegel "https geldig tot" is vervangen door een slotje met "ssl actief".
 - Rapport: snelheid staat als percentage (100%) en de tegels staan twee per rij, zodat ze ook op een telefoon goed passen.

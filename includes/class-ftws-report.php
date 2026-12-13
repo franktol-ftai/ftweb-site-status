@@ -463,7 +463,7 @@ class FTWS_Report {
 		if ( $hosting_paid && ! $contract && ! $redesign ) {
 			$price           = self::content_price();
 			$standaard       = $wordpress ? 'updates, dagelijkse back-ups en monitoring' : 'dagelijkse back-ups en monitoring';
-			$out['points'][] = self::point( 'contract', 'kans', 'Ook je content laten bijwerken?', 'Ik host en onderhoud je website. De ' . $standaard . ' zijn dus standaard geregeld. Wil je ook dat de inhoud van je website actueel blijft? Met de Contentservice pak ik twee keer per jaar je website aan: een paar nieuwe projecten erbij, teksten vernieuwen, afbeeldingen vervangen of toevoegen, of een dienst anders beschrijven. Kleine wijzigingen, zoals andere openingstijden of een vakantiemelding, kun je me het hele jaar door mailen. Die pas ik dan meteen voor je aan.', 'Contentservice voor ' . FTWS_Ftweb::eur( $price ) . ' per maand (excl. btw). Wil je meer weten? Beantwoord deze mail, dan neem ik contact met je op.' );
+			$out['points'][] = self::point( 'contract', 'kans', 'Ook je content laten bijwerken?', 'Ik host en onderhoud je website. De ' . $standaard . ' zijn dus standaard geregeld. Wil je ook dat de inhoud van je website actueel blijft? Met de Contentservice pak ik twee keer per jaar je website aan: een paar nieuwe projecten erbij, teksten vernieuwen, afbeeldingen vervangen of toevoegen, of een dienst anders beschrijven. Kleine wijzigingen, zoals andere openingstijden of een vakantiemelding, kun je me het hele jaar door mailen. Die pas ik dan meteen voor je aan.', 'Contentservice is mogelijk voor ' . FTWS_Ftweb::eur( $price ) . ' per maand (ex btw). Meteen regelen? Beantwoord deze mail, dan neem ik contact met je op.' );
 		}
 		usort(
 			$out['work'],
@@ -926,15 +926,15 @@ class FTWS_Report {
 				$tiles[] = array( "\u{1F512}", 'ssl actief' );
 			}
 			// Twee tegels per rij, zodat ze ook op een telefoon passen.
-			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;">';
+			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;table-layout:fixed;"><colgroup><col><col width="8" style="width:8px;"><col></colgroup>';
 			foreach ( array_chunk( $tiles, 2 ) as $r => $row ) {
 				$x .= ( $r ? '<tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>' : '' ) . '<tr>';
 				foreach ( array( 0, 1 ) as $i ) {
-					$x .= $i ? '<td style="width:8px;font-size:0;">&nbsp;</td>' : '';
+					$x .= $i ? '<td width="8" style="width:8px;font-size:0;line-height:0;">&nbsp;</td>' : '';
 					if ( isset( $row[ $i ] ) ) {
-						$x .= '<td width="50%" style="width:50%;background:#FFFFFF;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $row[ $i ][0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $row[ $i ][1] ) . '</div></td>';
+						$x .= '<td style="background:#FFFFFF;border-radius:8px;padding:10px 8px;text-align:center;"><div style="font-size:17px;font-weight:700;">' . $e( $row[ $i ][0] ) . '</div><div style="font-size:12px;color:' . $mut . ';">' . $e( $row[ $i ][1] ) . '</div></td>';
 					} else {
-						$x .= '<td width="50%" style="width:50%;font-size:0;">&nbsp;</td>';
+						$x .= '<td style="font-size:0;">&nbsp;</td>';
 					}
 				}
 				$x .= '</tr>';
