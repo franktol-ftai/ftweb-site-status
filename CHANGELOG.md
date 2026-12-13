@@ -1,12 +1,13 @@
 # Changelog
 
-## 1.6.8
+## 1.6.9
 ### Verbeterd
 - Kaarten: het gekleurde bolletje voor de naam is weg (de gekleurde rand links blijft), zodat er vooral op mobiel meer ruimte is
 
 ### Opgelost
 - De inkoopprijs van WNed stond ook bij domeinen die niet bij WNed geregistreerd zijn (op basis van de extensie). Die zie je nu alleen nog bij domeinen die echt bij WNed staan
 
+## 1.6.8
 ### Nieuw
 - Domeinen die niet via WNed lopen: het dashboard haalt bij de registry op bij welke registrar het domein staat en wat de status is. Je ziet een label "Registratie …" op de kaart en de details bij Registratie. Bij .nl-domeinen is de vervaldatum niet openbaar; staat een domein bij de registry op inactief, quarantaine of opheffing, dan krijg je een rode melding
 
