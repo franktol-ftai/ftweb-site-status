@@ -1,5 +1,11 @@
 # Changelog
 
+
+## 1.7.0
+- Rapport: de tegel "https geldig tot" is vervangen door een slotje met "beveiligde verbinding". De dubbele regel over https onder "Wat goed gaat" is weg.
+- Rapport: de kaart "Onderhoud uit handen geven" is vervangen door de Contentservice. Updates, back-ups en monitoring horen standaard bij de hosting; de Contentservice is twee keer per jaar de inhoud verbeteren. De kaart verschijnt alleen als jij de site host, en ook bij statische sites.
+- Het veld Onderhoudscontract heet nu Contentservice (ja/nee). Bestaande waarden blijven staan.
+- Prijs op de kaart komt van een prijs op ftweb.nl met "content" in de naam. Zonder zo'n prijs staat er geen bedrag.
 ## 1.6.9
 ### Verbeterd
 - Kaarten: het gekleurde bolletje voor de naam is weg (de gekleurde rand links blijft), zodat er vooral op mobiel meer ruimte is

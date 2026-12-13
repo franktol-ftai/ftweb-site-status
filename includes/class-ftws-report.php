@@ -211,10 +211,11 @@ class FTWS_Report {
 	}
 
 	/** Laagste onderhoudsprijs uit ftweb.nl, voor het aanbod. */
-	private static function maintenance_price() {
+	/** Laagste maandprijs van een prijs op ftweb.nl met "content" in de naam (Contentservice). */
+	private static function content_price() {
 		$best = null;
 		foreach ( FTWS_Ftweb::presets() as $p ) {
-			if ( 'onderhoud' === $p['type'] && $p['maand'] > 0 && ( null === $best || $p['maand'] < $best ) ) {
+			if ( false !== stripos( $p['label'], 'content' ) && $p['maand'] > 0 && ( null === $best || $p['maand'] < $best ) ) {
 				$best = $p['maand'];
 			}
 		}
@@ -298,9 +299,6 @@ class FTWS_Report {
 				}
 				return null;
 			};
-			if ( $site['ssl'] && ! $has( 'ssl' ) ) {
-				$site['good'][] = 'De beveiligde verbinding (https) is in orde.';
-			}
 			$pu = $rep ? self::pending_updates( $rep ) : null;
 			if ( 'wordpress' === $type && $rep && ! $pu['open'] && ! $pu['blocked'] ) {
 				$site['good'][] = 'WordPress' . ( $site['wp'] ? ' (' . $site['wp'] . ')' : '' ) . ', thema en plugins zijn bijgewerkt.';
@@ -459,9 +457,10 @@ class FTWS_Report {
 				$redesign = true;
 			}
 		}
-		if ( $wordpress && ! $contract && ! $redesign ) {
-			$price           = self::maintenance_price();
-			$out['points'][] = self::point( 'contract', 'kans', 'Onderhoud uit handen geven', 'Ik houd je website nu in de gaten en waarschuw als er iets mis is. Met een onderhoudscontract voer ik ook de updates, back-ups en kleine aanpassingen voor je uit, zodat je er zelf geen omkijken naar hebt.', 'Onderhoudscontract' . ( $price ? ' vanaf ' . FTWS_Ftweb::eur( $price ) . ' per maand (excl. btw)' : '' ) . '. Laat het me weten, dan regel ik het.' );
+		if ( $hosting_paid && ! $contract && ! $redesign ) {
+			$price           = self::content_price();
+			$standaard       = $wordpress ? 'updates, dagelijkse back-ups en monitoring' : 'dagelijkse back-ups en monitoring';
+			$out['points'][] = self::point( 'contract', 'kans', 'Ook je content laten bijwerken?', 'Ik host en onderhoud je website. De ' . $standaard . ' zijn dus standaard geregeld. Wil je ook dat de inhoud van je website actueel blijft? Met de Contentservice pak ik twee keer per jaar je website aan: een paar nieuwe projecten erbij, teksten vernieuwen, afbeeldingen vervangen of toevoegen, of een dienst anders beschrijven.', 'Contentservice' . ( $price ? ' vanaf ' . FTWS_Ftweb::eur( $price ) . ' per maand (excl. btw)' : '' ) . '. Wil je meer weten? Beantwoord deze mail, dan neem ik contact met je op.' );
 		}
 		usort(
 			$out['work'],
@@ -920,8 +919,8 @@ class FTWS_Report {
 					$tiles[] = array( $s['speed']['desktop'] . '/100', 'snelheid desktop' );
 				}
 			}
-			if ( $s['ssl'] ) {
-				$tiles[] = array( wp_date( 'j M Y', $s['ssl'] ), 'https geldig tot' );
+			if ( $s['ssl'] && $s['ssl'] > time() ) {
+				$tiles[] = array( "\u{1F512}", 'beveiligde verbinding' );
 			}
 			$x .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;"><tr>';
 			foreach ( $tiles as $i => $t ) {

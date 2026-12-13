@@ -851,7 +851,7 @@
 			['builder', 'Builder', uniq([].concat.apply([], rows.map(function (r) { return r.builders; }))).map(function (x) { return [x, x]; }), function (r, v) { return r.builders.indexOf(v) !== -1; }],
 			['php', 'PHP', uniq(rows.map(function (r) { return r.php_minor; })).map(function (x) { return [x, x]; }), function (r, v) { return r.php_minor === v; }],
 			['klant', 'Klant', uniq(rows.map(function (r) { return r.klant; })).map(function (x) { return [x, x]; }), function (r, v) { return r.klant === v; }],
-			['contract', 'Onderhoudscontract', [['ja', 'ja'], ['nee', 'nee']], function (r, v) { return r.contract === v; }],
+			['contract', 'Contentservice', [['ja', 'ja'], ['nee', 'nee']], function (r, v) { return r.contract === v; }],
 			['sub', 'Abonnement', SUB_TYPES.map(function (o) { return [o.value, o.label]; }).concat([['none', 'Geen abonnement']]), function (r, v) { return v === 'none' ? !r.subs.length : r.subs.some(function (x) { return x.type === v; }); }],
 			['cat', 'Signaal', Object.keys(CATS).map(function (k) { return [k, CATS[k]]; }), function (r, v) { return r.flags.some(function (f) { return f.cat === v; }); }]
 		];
@@ -938,7 +938,7 @@
 		{ label: 'Verwijzen hierheen', value: function (r) { return r.aliases.map(function (a) { return a.domain; }).join(', '); } },
 		{ label: 'Klant', value: function (r) { return r.klant; } },
 		{ label: 'Klantnummer', value: function (r) { return r.klantnr; } },
-		{ label: 'Onderhoudscontract', value: function (r) { return r.contract; } },
+		{ label: 'Contentservice', value: function (r) { return r.contract; } },
 		{ label: 'Hosting', value: function (r) { return r.hosting; } },
 		{ label: 'Builder', value: function (r) { return r.site ? r.builder : ''; } },
 		{ label: 'PHP', value: function (r) { return r.php; } },
@@ -1234,7 +1234,7 @@
 				{ key: 'url', label: 'Adres', placeholder: 'https://voorbeeld.nl', wide: true, help: 'Statische site: adres van het statusbestand, bijv. https://voorbeeld.nl/ftweb-status.php' },
 				{ key: 'key', label: 'Sleutel', wide: true, help: 'Staat op de site onder Instellingen > FTWeb Site Status' },
 				{ key: 'hosting', label: 'Hosting', options: hostingOptions() },
-				{ key: 'contract', label: 'Onderhoudscontract', options: YESNO },
+				{ key: 'contract', label: 'Contentservice', options: YESNO },
 				{ key: 'advies', label: 'Advies in maandrapport', options: [{ value: '', label: 'Geen' }, { value: 'nieuw', label: 'Nieuwe website adviseren' }], help: 'Voor sites die technisch niet meer bij te werken zijn (bijv. een verouderd thema).' }
 			] },
 			{ title: 'Privacy', intro: hint, fields: [
