@@ -573,6 +573,14 @@ class FTWS_Hub {
 
 			// Techniek.
 			$tech = $rep['tech'];
+			if ( ! empty( $tech['memory'] ) ) {
+				$mem = $tech['memory'];
+				if ( ! empty( $mem['oom'] ) && $mem['oom'] > time() - 7 * DAY_IN_SECONDS ) {
+					$add( 'red', 'PHP-geheugen was op (' . wp_date( 'j M H:i', $mem['oom'] ) . ( $mem['oom_url'] ? ', ' . $mem['oom_url'] : '' ) . '): zet memory_limit hoger', 'techniek' );
+				} elseif ( null !== $mem['pct'] && $mem['pct'] >= 80 ) {
+					$add( 'orange', 'PHP-geheugen bijna vol: piek ' . $mem['peak_mb'] . ' MB van ' . $mem['limit_mb'] . ' MB (' . $mem['pct'] . '%)', 'techniek' );
+				}
+			}
 			if ( $tech['cron_overdue_min'] > self::CRON_LATE_MIN ) {
 				$add( 'orange', 'WP-cron loopt ' . round( $tech['cron_overdue_min'] / 60 ) . ' uur achter' . ( $tech['cron_disabled'] ? ' (WP-cron uit, servercron werkt niet?)' : '' ), 'techniek' );
 			}

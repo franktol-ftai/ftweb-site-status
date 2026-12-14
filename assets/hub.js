@@ -512,7 +512,7 @@
 			['Laatste inhoudswijziging', r.activity.last_content ? fmtDate(r.activity.last_content) + ' (' + daysAgo(r.activity.last_content) + ')' : '-'],
 			['Laatste login', r.activity.last_login ? fmtDate(r.activity.last_login) : 'nog niet gemeten'],
 			['Database', r.tech.db_size_mb !== null ? r.tech.db_size_mb + ' MB' : '-'],
-			['PHP-geheugen', r.tech.memory_limit + (r.tech.wp_memory_limit ? ' (WP ' + r.tech.wp_memory_limit + ')' : '')],
+			['PHP-geheugen', r.tech.memory_limit + (r.tech.wp_memory_limit ? ' (WP ' + r.tech.wp_memory_limit + ')' : '') + (r.tech.memory && r.tech.memory.peak_mb !== null ? ', piek 7 dagen ' + r.tech.memory.peak_mb + ' MB' + (r.tech.memory.pct !== null ? ' (' + r.tech.memory.pct + '%)' : '') : '')],
 			['Max. upload', r.tech.max_upload_mb + ' MB'],
 			['WP-cron', (r.tech.cron_disabled ? 'servercron' : 'WP-cron') + (r.tech.cron_overdue_min > 60 ? ', ' + Math.round(r.tech.cron_overdue_min / 60) + ' uur achter' : ', loopt')]
 		])]));

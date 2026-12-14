@@ -69,7 +69,7 @@ class FTWS_Admin {
 		if ( ! get_option( FTWS_Hub::OPT_KEY ) ) {
 			add_option( FTWS_Hub::OPT_KEY, FTWS_Util::new_key(), '', 'no' );
 		}
-		if ( FTWS_Hub::enabled() ) {
+		if ( ftws_is_hub() ) {
 			self::schedule();
 		}
 	}
@@ -82,6 +82,7 @@ class FTWS_Admin {
 		$opts = array(
 			FTWS_Agent::OPT_KEY,
 			FTWS_Agent::OPT_LAST_LOGIN,
+			FTWS_Agent::OPT_MEM,
 			self::OPT_HIDE,
 			self::OPT_OWNER,
 			FTWS_Hub::OPT_ENABLED,
@@ -143,14 +144,14 @@ class FTWS_Admin {
 	}
 
 	public static function menu() {
-		if ( FTWS_Hub::enabled() && ! wp_next_scheduled( FTWS_Uptime::CRON ) ) {
+		if ( ftws_is_hub() && ! wp_next_scheduled( FTWS_Uptime::CRON ) ) {
 			FTWS_Uptime::schedule(); // na een update van een oudere versie
 		}
 		if ( self::hidden_for_current_user() ) {
 			return;
 		}
 		add_options_page( 'FTWeb Site Status', 'FTWeb Site Status', 'manage_options', self::SETTINGS_SLUG, array( __CLASS__, 'render_settings' ) );
-		if ( FTWS_Hub::enabled() ) {
+		if ( ftws_is_hub() ) {
 			add_menu_page( 'FTWeb Status', 'FTWeb Status', 'manage_options', self::HUB_SLUG, array( __CLASS__, 'render_hub' ), 'dashicons-heart', 2 );
 		}
 	}
@@ -557,10 +558,10 @@ class FTWS_Admin {
 			<form method="post">
 				<?php wp_nonce_field( 'ftws' ); ?>
 				<input type="hidden" name="ftws_action" value="toggle_hub">
-				<p><label><input type="checkbox" name="hub_enabled" value="1" <?php checked( FTWS_Hub::enabled() ); ?>> Deze site is de centrale hub (alleen aanzetten op je beheer-subdomein)</label></p>
+				<p><label><input type="checkbox" name="hub_enabled" value="1" <?php checked( ftws_is_hub() ); ?>> Deze site is de centrale hub (alleen aanzetten op je beheer-subdomein)</label></p>
 				<p><button class="button">Opslaan</button></p>
 			</form>
-			<?php if ( FTWS_Hub::enabled() ) : ?>
+			<?php if ( ftws_is_hub() ) : ?>
 				<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::HUB_SLUG ) ); ?>">Naar het dashboard</a></p>
 			<?php endif; ?>
 		</div>

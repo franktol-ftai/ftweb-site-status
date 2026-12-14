@@ -2,6 +2,11 @@
 
 
 
+
+## 1.8.0
+- Op klantsites laadt de plugin alleen nog wat de agent nodig heeft. Hub, domeinen, uptime, klanten, rapporten, PageSpeed, cookies, geschiedenis en de voorkant worden pas geladen op de hub (of als ze echt nodig zijn). De beheerklasse en de updatechecker laden alleen in het beheer, bij WP-cron en WP-CLI. Gemeten op een testsite bij een gewoon paginabezoek: 3 in plaats van 37 bestanden; zonder OPcache 0,08 MB in plaats van 3,1 MB, met OPcache vrijwel 0 in plaats van 0,4 MB.
+- De agent houdt het piekgeheugen van gewone paginabezoeken bij (per dag, 7 dagen) en legt een geheugenfout ("Allowed memory size") vast met tijd en pagina. Te zien bij Details onder PHP-geheugen.
+- Hub: oranje signaal als een site boven 80% van memory_limit komt, rood als het geheugen de afgelopen 7 dagen op is geweest.
 ## 1.7.1
 - Rapport: tussen de tegels zit nu ook horizontaal 8 px ruimte, net als verticaal.
 - Rapport: slotzin van de Contentservice-kaart aangepast ("Contentservice is mogelijk voor € 19,00 per maand (ex btw). Meteen regelen?").

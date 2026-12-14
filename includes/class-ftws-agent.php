@@ -10,6 +10,7 @@ class FTWS_Agent {
 
 	const OPT_KEY        = 'ftweb_status_key';
 	const OPT_LAST_LOGIN = 'ftweb_status_last_login';
+	const OPT_MEM        = 'ftweb_status_mem';
 
 	/** Builders: map van plugin-map of themanaam naar label. */
 	const BUILDER_PLUGINS = array(
@@ -118,6 +119,64 @@ class FTWS_Agent {
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'wp_login', array( __CLASS__, 'track_login' ), 10, 0 );
+	}
+
+	/**
+	 * Piekgeheugen van gewone paginabezoeken bijhouden (geen beheer, cron of ajax), per dag, 7 dagen.
+	 * Er wordt alleen geschreven als de piek van vandaag hoger is dan wat er al staat, dus hooguit
+	 * een paar keer per dag. Een geheugenfout ("Allowed memory size") wordt apart vastgelegd.
+	 */
+	public static function watch_memory() {
+		if ( is_admin() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+			return;
+		}
+		register_shutdown_function( array( __CLASS__, 'record_memory' ) );
+	}
+
+	public static function record_memory() {
+		$err = error_get_last();
+		$oom = $err && E_ERROR === $err['type'] && false !== strpos( $err['message'], 'Allowed memory size' );
+		if ( ! function_exists( 'get_option' ) || ! function_exists( 'wp_convert_hr_to_bytes' ) ) {
+			return;
+		}
+		$peak  = memory_get_peak_usage();
+		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+		$limit = $limit > 0 ? $limit : 0;
+		$day   = gmdate( 'Ymd' );
+		$m     = get_option( self::OPT_MEM );
+		$m     = is_array( $m ) ? $m : array();
+		$days  = isset( $m['days'] ) && is_array( $m['days'] ) ? $m['days'] : array();
+		$today = isset( $days[ $day ] ) ? $days[ $day ] : array( 0, 0 );
+		if ( ! $oom && $peak <= $today[0] ) {
+			return;
+		}
+		$days[ $day ] = array( max( $peak, $today[0] ), $limit );
+		krsort( $days );
+		$m['days'] = array_slice( $days, 0, 7, true );
+		if ( $oom ) {
+			$m['oom']     = time();
+			$m['oom_url'] = isset( $_SERVER['REQUEST_URI'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), 0, 200 ) : ''; // phpcs:ignore
+		}
+		update_option( self::OPT_MEM, $m, true );
+	}
+
+	/** Hoogste piek van de afgelopen 7 dagen, als deel van de limiet op dat moment. */
+	public static function memory_stats() {
+		$m    = get_option( self::OPT_MEM );
+		$best = null;
+		foreach ( is_array( $m ) && ! empty( $m['days'] ) ? $m['days'] : array() as $day => $d ) {
+			$pct = $d[1] ? round( 100 * $d[0] / $d[1] ) : null;
+			if ( null === $best || ( null !== $pct && $pct > $best['pct'] ) || ( null === $pct && $d[0] > $best['peak'] ) ) {
+				$best = array( 'peak' => (int) $d[0], 'limit' => (int) $d[1], 'pct' => $pct, 'day' => (string) $day );
+			}
+		}
+		return array(
+			'peak_mb'  => $best ? round( $best['peak'] / 1048576, 1 ) : null,
+			'limit_mb' => $best && $best['limit'] ? round( $best['limit'] / 1048576 ) : null,
+			'pct'      => $best ? $best['pct'] : null,
+			'oom'      => is_array( $m ) && ! empty( $m['oom'] ) ? (int) $m['oom'] : null,
+			'oom_url'  => is_array( $m ) && ! empty( $m['oom_url'] ) ? $m['oom_url'] : '',
+		);
 	}
 
 	public static function track_login() {
@@ -496,6 +555,7 @@ class FTWS_Agent {
 			'max_upload_mb'   => round( wp_max_upload_size() / 1048576 ),
 			'cron_disabled'   => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
 			'cron_overdue_min' => $overdue,
+			'memory'          => self::memory_stats(),
 		);
 	}
 }
