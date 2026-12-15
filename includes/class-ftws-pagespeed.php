@@ -34,8 +34,22 @@ class FTWS_PageSpeed {
 		return is_array( $d ) ? $d : array();
 	}
 
-	/** Laatste meting van een site, of null. */
+	/** Laatste geslaagde meting van een site (met mobiele score), anders de laatste poging, of null. */
 	public static function latest( $site_id ) {
+		$d = self::data();
+		if ( empty( $d[ $site_id ] ) ) {
+			return null;
+		}
+		foreach ( array_reverse( $d[ $site_id ] ) as $m ) {
+			if ( isset( $m['mobile']['score'] ) ) {
+				return $m;
+			}
+		}
+		return end( $d[ $site_id ] );
+	}
+
+	/** Allerlaatste poging, ook als die mislukt is. */
+	public static function last_try( $site_id ) {
 		$d = self::data();
 		return ! empty( $d[ $site_id ] ) ? end( $d[ $site_id ] ) : null;
 	}
@@ -87,7 +101,28 @@ class FTWS_PageSpeed {
 			@set_time_limit( 300 ); // phpcs:ignore
 		}
 		$batch = array_slice( $q, 0, self::PER_RUN, true );
-		$reqs  = array();
+		self::measure( $batch );
+		$q = self::queue();
+		update_option( self::OPT_QUEUE, $q, false );
+		if ( $q ) {
+			self::schedule_next( 20 );
+		}
+	}
+
+	/**
+	 * Meet een of meer sites nu meteen (mobiel en desktop tegelijk) en haalt ze uit de wachtrij.
+	 * Gebruikt bij "Gegevens verversen" voor één klant, zodat je niet op WP-cron hoeft te wachten.
+	 *
+	 * @param array $batch site_id => url
+	 */
+	public static function measure( $batch ) {
+		if ( ! $batch || '' === self::key() ) {
+			return;
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore
+		}
+		$reqs = array();
 		foreach ( $batch as $id => $url ) {
 			foreach ( array( 'mobile', 'desktop' ) as $s ) {
 				$reqs[ $id . '|' . $s ] = array(
@@ -106,6 +141,7 @@ class FTWS_PageSpeed {
 		}
 		$res  = FTWS_Util::multi_get( $reqs, 90, true );
 		$data = self::data();
+		$q    = self::queue();
 		foreach ( $batch as $id => $url ) {
 			$m = array(
 				't'   => time(),
@@ -121,9 +157,6 @@ class FTWS_PageSpeed {
 		}
 		update_option( self::OPT_DATA, $data, false );
 		update_option( self::OPT_QUEUE, $q, false );
-		if ( $q ) {
-			self::schedule_next( 20 );
-		}
 	}
 
 	private static function parse( $r ) {

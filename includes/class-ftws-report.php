@@ -265,6 +265,17 @@ class FTWS_Report {
 			$psi          = FTWS_PageSpeed::latest( $sid );
 			$psi_prev     = $psi ? FTWS_PageSpeed::before( $sid, $psi['t'] - 20 * DAY_IN_SECONDS ) : null;
 			$events       = FTWS_History::for_site( $sid, $from, $to );
+			if ( $psi ) {
+				$try   = FTWS_PageSpeed::last_try( $sid );
+				$err_m = isset( $try['mobile']['error'] ) ? $try['mobile']['error'] : '';
+				$line  = $host . ': snelheid gemeten op ' . wp_date( 'j M H:i', $psi['t'] ) . ' (mobiel ' . ( isset( $psi['mobile']['score'] ) ? $psi['mobile']['score'] : '-' ) . ', desktop ' . ( isset( $psi['desktop']['score'] ) ? $psi['desktop']['score'] : '-' ) . ').';
+				if ( $err_m && $try['t'] > $psi['t'] ) {
+					$line .= ' Nieuwere meting op ' . wp_date( 'j M H:i', $try['t'] ) . ' mislukt: ' . $err_m . '.';
+				}
+				$out['internal'][] = $line;
+			} else {
+				$out['internal'][] = $host . ': nog geen snelheidsmeting.';
+			}
 			$type         = isset( $s['type'] ) ? $s['type'] : 'wordpress';
 			$cfg          = isset( $s['cfg'] ) ? $s['cfg'] : array();
 
@@ -1135,10 +1146,15 @@ class FTWS_Report {
 				// Verse gegevens: ftweb.nl (verwerkersovereenkomst, domeinen) en bij één klant ook diens websites opnieuw controleren.
 				FTWS_Ftweb::fetch();
 				if ( '' !== $nr ) {
-					$map = self::client_map();
+					$map   = self::client_map();
+					$batch = array();
 					foreach ( isset( $map[ $nr ]['sites'] ) ? array_keys( $map[ $nr ]['sites'] ) : array() as $url ) {
 						FTWS_Hub::refresh( $url );
+						$base                                 = FTWS_Static::base_url( $url );
+						$batch[ FTWS_Util::site_id( $base ) ] = trailingslashit( $base );
 					}
+					// Snelheid van deze klant meteen opnieuw meten, niet via de wachtrij.
+					FTWS_PageSpeed::measure( $batch );
 				}
 				$n   = self::generate( $p, '' !== $nr ? $nr : null );
 				$msg = $n . ' concept(en) gemaakt voor ' . self::period_label( $p ) . '.';
