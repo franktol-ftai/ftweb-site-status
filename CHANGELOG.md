@@ -1,26 +1,26 @@
 # Changelog
 
-
-
-
-
 ## 1.8.1
 - Rapporten: "Gegevens verversen" bij één klant meet nu ook meteen de snelheid van diens sites opnieuw, zonder op de wachtrij te wachten.
 - Rapporten: onder "Alleen voor jou" staat per site wanneer de snelheid is gemeten, met de scores, en of een nieuwere meting is mislukt (met de fout).
 - Een mislukte meting verdringt de laatste goede meting niet meer.
+
 ## 1.8.0
 - Op klantsites laadt de plugin alleen nog wat de agent nodig heeft. Hub, domeinen, uptime, klanten, rapporten, PageSpeed, cookies, geschiedenis en de voorkant worden pas geladen op de hub (of als ze echt nodig zijn). De beheerklasse en de updatechecker laden alleen in het beheer, bij WP-cron en WP-CLI. Gemeten op een testsite bij een gewoon paginabezoek: 3 in plaats van 37 bestanden; zonder OPcache 0,08 MB in plaats van 3,1 MB, met OPcache vrijwel 0 in plaats van 0,4 MB.
 - De agent houdt het piekgeheugen van gewone paginabezoeken bij (per dag, 7 dagen) en legt een geheugenfout ("Allowed memory size") vast met tijd en pagina. Te zien bij Details onder PHP-geheugen.
 - Hub: oranje signaal als een site boven 80% van memory_limit komt, rood als het geheugen de afgelopen 7 dagen op is geweest.
+
 ## 1.7.1
 - Rapport: tussen de tegels zit nu ook horizontaal 8 px ruimte, net als verticaal.
 - Rapport: slotzin van de Contentservice-kaart aangepast ("Contentservice is mogelijk voor € 19,00 per maand (ex btw). Meteen regelen?").
+
 ## 1.7.0
 - Rapport: de tegel "https geldig tot" is vervangen door een slotje met "ssl actief".
 - Rapport: snelheid staat als percentage (100%) en de tegels staan twee per rij, zodat ze ook op een telefoon goed passen.
 - Rapport: de kaart "Onderhoud uit handen geven" is vervangen door de Contentservice. Updates, back-ups en monitoring horen standaard bij de hosting; de Contentservice is twee keer per jaar de inhoud verbeteren. De kaart verschijnt alleen als jij de site host, en ook bij statische sites.
 - Het veld Onderhoudscontract heet nu Contentservice (ja/nee). Bestaande waarden blijven staan.
 - Prijs op de kaart komt van een prijs op ftweb.nl met "content" in de naam. Zonder zo'n prijs staat er geen bedrag.
+
 ## 1.6.9
 ### Verbeterd
 - Kaarten: het gekleurde bolletje voor de naam is weg (de gekleurde rand links blijft), zodat er vooral op mobiel meer ruimte is
