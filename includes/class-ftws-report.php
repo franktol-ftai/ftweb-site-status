@@ -444,7 +444,7 @@ class FTWS_Report {
 		}
 		if ( $hosting_paid && 'ja' !== ( isset( $c['avg'] ) ? $c['avg'] : '' ) ) {
 			$link            = ! empty( $c['avg_link'] ) ? $c['avg_link'] : '';
-			$out['points'][] = self::point( 'avg', 'orange', 'Verwerkersovereenkomst', 'Omdat ik je website host, verwerk ik gegevens voor jou. De AVG vraagt daarvoor een verwerkersovereenkomst, en die is nog niet getekend.' . ( $link ? ' Met de knop hieronder lees je hem en geef je in een minuut akkoord.' : '' ), '', $link, 'Verwerkersovereenkomst bekijken en akkoord geven' );
+			$out['points'][] = self::point( 'avg', 'orange', 'Verwerkersovereenkomst', 'Omdat ik je website host, verwerk ik gegevens voor jou. De AVG vraagt daarvoor een verwerkersovereenkomst, en die is nog niet getekend.' . ( $link ? ' Met de knop hieronder lees je hem en geef je in een minuut akkoord.' : '' ), '', $link, 'Verwerkersovereenkomst bekijken en bevestigen' );
 			if ( ! $link ) {
 				$fd   = FTWS_Ftweb::data();
 				$vok  = FTWS_Ftweb::vok_for( $c );

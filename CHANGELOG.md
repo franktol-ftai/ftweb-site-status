@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.2
+- Rapport: de knop bij de verwerkersovereenkomst heet nu "Verwerkersovereenkomst bekijken en bevestigen", net als in de uitnodigingsmail.
+
 ## 1.8.1
 - Rapporten: "Gegevens verversen" bij één klant meet nu ook meteen de snelheid van diens sites opnieuw, zonder op de wachtrij te wachten.
 - Rapporten: onder "Alleen voor jou" staat per site wanneer de snelheid is gemeten, met de scores, en of een nieuwere meting is mislukt (met de fout).
