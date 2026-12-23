@@ -41,6 +41,7 @@ class FTWS_Report {
 			'from_email' => get_option( 'admin_email' ),
 			'reply_to'   => '',
 			'bcc'        => '1',
+			'message'    => '',
 			'intro'      => 'Hier is het maandelijkse rapport van je website. Ik houd je site elke dag in de gaten: of hij bereikbaar is, of alles veilig en up-to-date is en hoe snel hij laadt. Hieronder lees je wat er goed gaat, wat ik deze maand gedaan heb en waar nog winst zit.',
 			'outro'      => 'Vragen over dit rapport, of wil je een van de punten laten oppakken? Beantwoord gewoon deze mail.',
 			'signature'  => 'Frank Tol' . "\n" . 'FT Webdiensten · ftweb.nl',
@@ -49,9 +50,9 @@ class FTWS_Report {
 
 	private static function save_cfg() {
 		$c = self::cfg();
-		foreach ( array( 'from_name', 'reply_to', 'signature', 'intro', 'outro' ) as $k ) {
+		foreach ( array( 'from_name', 'reply_to', 'signature', 'message', 'intro', 'outro' ) as $k ) {
 			if ( isset( $_POST[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-				$c[ $k ] = in_array( $k, array( 'intro', 'outro', 'signature' ), true )
+				$c[ $k ] = in_array( $k, array( 'message', 'intro', 'outro', 'signature' ), true )
 					? sanitize_textarea_field( wp_unslash( $_POST[ $k ] ) ) // phpcs:ignore WordPress.Security.NonceVerification
 					: sanitize_text_field( wp_unslash( $_POST[ $k ] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 			}
@@ -902,16 +903,30 @@ class FTWS_Report {
 			return '<tr><td style="background:' . $bg . ';border:' . (int) $bw . 'px solid ' . $border . ';border-radius:12px;padding:22px 24px;">' . $inner . '</td></tr><tr><td style="height:14px;font-size:0;line-height:14px;">&nbsp;</td></tr>';
 		};
 
-		// Status + intro.
-		$hello = 'Hoi' . ( $d['client']['contact'] ? ' ' . $d['client']['contact'] : '' ) . ',';
-		$in    = '<div style="font-size:13px;color:' . $mut . ';text-transform:uppercase;letter-spacing:.04em;">Websiterapport ' . $e( $d['label'] ) . '</div>';
-		$in   .= '<div style="font-size:22px;font-weight:700;margin:6px 0 14px;"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' . $col[ $level ] . ';margin-right:8px;vertical-align:middle;"></span>' . $e( $lvl_txt[ $level ] ) . '</div>';
-		$in   .= '<p style="margin:0 0 10px;font-size:15px;line-height:1.6;">' . $e( $hello ) . '</p>';
-		$in   .= '<p style="margin:0;font-size:15px;line-height:1.6;">' . nl2br( $e( $cfg['intro'] ) ) . '</p>';
-		if ( ! empty( $r['note'] ) ) {
-			$in .= '<p style="margin:14px 0 0;padding:12px 14px;background:#FFFFFF;border-radius:8px;font-size:15px;line-height:1.6;">' . nl2br( $e( $r['note'] ) ) . '</p>';
+		// Persoonlijk bericht (instelling "Bericht bovenaan" en/of de notitie bij dit concept) in een wit kader
+		// boven het rapport. Dan staat de aanhef daar; anders in het statuskader.
+		$hello   = 'Hoi' . ( $d['client']['contact'] ? ' ' . $d['client']['contact'] : '' ) . ',';
+		$hello_p = '<p style="margin:0 0 10px;font-size:15px;line-height:1.6;">' . $e( $hello ) . '</p>';
+		$msg     = trim( (string) $cfg['message'] );
+		$note    = ! empty( $r['note'] ) ? trim( (string) $r['note'] ) : '';
+		if ( '' !== $msg || '' !== $note ) {
+			$m = $hello_p;
+			if ( '' !== $msg ) {
+				$m .= '<p style="margin:0;font-size:15px;line-height:1.6;">' . nl2br( $e( $msg ) ) . '</p>';
+			}
+			if ( '' !== $note ) {
+				$m .= '<p style="margin:' . ( '' !== $msg ? '14px' : '0' ) . ' 0 0;font-size:15px;line-height:1.6;">' . nl2br( $e( $note ) ) . '</p>';
+			}
+			$h      .= $card( $m, $pal['wit'][0], $pal['wit'][1] );
+			$hello_p = '';
 		}
-		$h .= $card( $in, $pal[ $by_level[ $level ] ][0], $pal[ $by_level[ $level ] ][1] );
+
+		// Status + vaste openingstekst.
+		$in  = '<div style="font-size:13px;color:' . $mut . ';text-transform:uppercase;letter-spacing:.04em;">Websiterapport ' . $e( $d['label'] ) . '</div>';
+		$in .= '<div style="font-size:22px;font-weight:700;margin:6px 0 14px;"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' . $col[ $level ] . ';margin-right:8px;vertical-align:middle;"></span>' . $e( $lvl_txt[ $level ] ) . '</div>';
+		$in .= $hello_p;
+		$in .= '<p style="margin:0;font-size:15px;line-height:1.6;">' . nl2br( $e( $cfg['intro'] ) ) . '</p>';
+		$h  .= $card( $in, $pal[ $by_level[ $level ] ][0], $pal[ $by_level[ $level ] ][1] );
 
 		// Per site.
 		foreach ( $d['sites'] as $s ) {
@@ -1366,7 +1381,8 @@ class FTWS_Report {
 		echo '<tr><th>Afzender</th><td><input type="text" name="from_name" value="' . esc_attr( $c['from_name'] ) . '" class="regular-text"> <input type="email" name="from_email" value="' . esc_attr( $c['from_email'] ) . '" class="regular-text"><p class="description">Gebruik hetzelfde adres als je SMTP-mailbox, anders belandt de mail sneller in de spam.</p></td></tr>';
 		echo '<tr><th>Antwoorden naar</th><td><input type="email" name="reply_to" value="' . esc_attr( $c['reply_to'] ) . '" class="regular-text" placeholder="leeg = afzender"></td></tr>';
 		echo '<tr><th>Kopie</th><td><label><input type="checkbox" name="bcc" value="1"' . checked( '1', $c['bcc'], false ) . '> Stuur mij een onzichtbare kopie (bcc) van elk rapport</label></td></tr>';
-		echo '<tr><th>Openingstekst</th><td><textarea name="intro" rows="4" class="large-text">' . esc_textarea( $c['intro'] ) . '</textarea></td></tr>';
+		echo '<tr><th>Bericht bovenaan</th><td><textarea name="message" rows="6" class="large-text">' . esc_textarea( $c['message'] ) . '</textarea><p class="description">Optioneel. Komt in een wit kader boven het rapport, met de aanhef erboven. Bijvoorbeeld een nieuwtje of het onderwerp dat je deze maand uitlicht. Laat leeg als je niets extra\'s te melden hebt.</p></td></tr>';
+		echo '<tr><th>Openingstekst</th><td><textarea name="intro" rows="4" class="large-text">' . esc_textarea( $c['intro'] ) . '</textarea><p class="description">Vaste tekst voor elke maand, in het kader met de titel van het rapport.</p></td></tr>';
 		echo '<tr><th>Afsluiting</th><td><textarea name="outro" rows="2" class="large-text">' . esc_textarea( $c['outro'] ) . '</textarea></td></tr>';
 		echo '<tr><th>Ondertekening</th><td><textarea name="signature" rows="2" class="large-text">' . esc_textarea( $c['signature'] ) . '</textarea></td></tr>';
 		echo '<tr><th>PageSpeed-sleutel</th><td>';

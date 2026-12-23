@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.8.2
+- Rapport: nieuw veld "Bericht bovenaan" bij Instellingen. Dat bericht komt met de aanhef in een wit kader boven het rapport. Het gekleurde kader met de titel van het rapport houdt de vaste openingstekst. De persoonlijke noot bij een concept staat ook in het witte kader.
 - Rapport: de knop bij de verwerkersovereenkomst heet nu "Verwerkersovereenkomst bekijken en bevestigen", net als in de uitnodigingsmail.
 
 ## 1.8.1
